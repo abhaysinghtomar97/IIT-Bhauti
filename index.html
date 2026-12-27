@@ -1,0 +1,172 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>IIT Bhauti — Campus After Dark</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Inter:wght@400;500;600;700;800&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="/style.css" />
+  </head>
+  <body>
+    <canvas id="game-canvas"></canvas>
+
+    <!-- Night / danger vignette -->
+    <div id="vignette"></div>
+    <div id="danger-vignette"></div>
+
+    <!-- ================= LOGIN ================= -->
+    <div id="login">
+      <div class="login-backdrop"></div>
+      <div class="login-card">
+        <div class="login-badge">PSIT · KANPUR</div>
+        <h1>IIT <span>BHAUTI</span></h1>
+        <p class="tagline">Campus After Dark · 7:00 PM Curfew · GF/BF Hostel Run</p>
+
+        <form id="login-form" autocomplete="off">
+          <label for="student-id">Student ID</label>
+          <input
+            id="student-id"
+            name="studentId"
+            type="text"
+            maxlength="24"
+            placeholder="e.g. Ayush-CSE-24"
+            value="Ayush-CSE-24"
+            required
+          />
+
+          <div class="field-row">
+            <div class="field">
+              <label for="wing">Hostel Wing</label>
+              <select id="wing" name="wing">
+                <option value="boys">Boys' Hostel</option>
+                <option value="girls">Girls' Hostel</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="outfit">Hoodie / Outfit Color</label>
+              <div class="color-wrap">
+                <input id="outfit" name="outfit" type="color" value="#1f6feb" />
+                <span id="outfit-label">#1f6feb</span>
+              </div>
+            </div>
+          </div>
+
+          <button type="submit" id="play-btn">ENTER CAMPUS</button>
+        </form>
+
+        <div class="login-controls">
+          <span><b>WASD</b> Move</span>
+          <span><b>Mouse</b> Look</span>
+          <span><b>Shift</b> Sprint</span>
+          <span><b>C</b> Crouch / Hide</span>
+          <span><b>E</b> Open Door</span>
+          <span><b>Enter</b> Chat</span>
+          <span><b>T</b> Skip to 7:00 PM</span>
+        </div>
+        <div class="login-status" id="login-status">Loading campus textures…</div>
+        <div class="login-credit">
+          Built with Three.js · Real campus layout from satellite reference · Multiplayer via Socket.io
+        </div>
+      </div>
+    </div>
+
+    <!-- ================= HUD ================= -->
+    <div id="hud" class="hidden">
+      <div class="hud-topleft">
+        <div class="clock-panel">
+          <div id="clock-time">6:52 PM</div>
+          <div class="clock-sub">
+            <span id="clock-phase" class="phase-dusk">GOLDEN HOUR</span>
+            <span id="clock-countdown">Curfew in 0:24</span>
+          </div>
+        </div>
+        <div class="objective-panel">
+          <div class="panel-title">MISSION · GF/BF HOSTEL MEETUP</div>
+          <div id="objective-text">Wait for the 7:00 PM curfew whistle…</div>
+          <div id="objective-sub"></div>
+        </div>
+      </div>
+
+      <div class="hud-topright">
+        <div class="status-row">
+          <span id="net-status" class="net-offline">● SINGLE PLAYER</span>
+          <span id="online-count"></span>
+        </div>
+        <div class="pair-panel">
+          <div class="panel-title">PAIR UP · GF / BF</div>
+          <div class="pair-row">
+            <input id="pair-id" type="text" placeholder="Partner's Student ID" maxlength="24" />
+            <button id="pair-btn" type="button">♥ Pair</button>
+          </div>
+          <div id="pair-status">Not paired</div>
+        </div>
+        <div class="radar-wrap">
+          <canvas id="radar" width="168" height="168"></canvas>
+          <div class="radar-legend">
+            <span><i class="dot you"></i>You</span>
+            <span><i class="dot guard"></i>Guard</span>
+            <span><i class="dot target"></i>Room 204</span>
+            <span><i class="dot partner"></i>Partner</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="hud-bottomleft">
+        <div class="stealth-row">
+          <span id="stealth-badge" class="badge-safe">SAFE</span>
+          <span id="hide-badge" class="badge-hidden hidden">HIDDEN IN BUSH</span>
+        </div>
+        <div id="controls-hint">
+          WASD move · Shift sprint · C crouch · E door · Enter chat · T curfew · Esc release mouse
+        </div>
+      </div>
+
+      <div id="detection-meter" class="hidden">
+        <div id="detection-fill"></div>
+        <span>SPOTTED!</span>
+      </div>
+
+      <div id="crosshair"></div>
+      <div id="prompt" class="hidden"></div>
+      <div id="toast-container"></div>
+
+      <div id="chat-panel">
+        <div id="chat-log"></div>
+        <div id="chat-input-wrap" class="hidden">
+          <span>SAY:</span>
+          <input id="chat-input" type="text" maxlength="80" placeholder="Type a message and press Enter…" />
+        </div>
+      </div>
+
+      <div id="click-hint" class="hidden">Click anywhere to capture mouse</div>
+    </div>
+
+    <!-- ================= BUSTED ================= -->
+    <div id="busted" class="hidden">
+      <div class="busted-card">
+        <div class="busted-icon">!</div>
+        <h2>CAUGHT AFTER 7 PM!</h2>
+        <p>Sent to Warden's Office</p>
+        <p class="busted-sub">"7 baj gaye! Apne-apne hostel jao!"</p>
+        <button id="busted-btn" type="button">BACK TO HOSTEL GATE</button>
+      </div>
+    </div>
+
+    <!-- ================= MISSION COMPLETE ================= -->
+    <div id="complete" class="hidden">
+      <div class="complete-card">
+        <div class="complete-icon">♥</div>
+        <h2>MEETUP COMPLETE!</h2>
+        <p id="complete-text">You made it to Room 204 unseen. The 7 PM curfew couldn't stop you.</p>
+        <button id="complete-btn" type="button">KEEP EXPLORING</button>
+      </div>
+    </div>
+
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>
