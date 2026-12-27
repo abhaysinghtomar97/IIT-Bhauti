@@ -1,11 +1,11 @@
 import * as THREE from 'three';
 import { loadMaterials, M } from './world/materials.js';
 import { setSignAnisotropy } from './signage.js';
-import { LAYOUT, oppositeWing, targetRoomFor } from './world/layout.js';
+import { LAYOUT, oppositeWing } from './world/layout.js';
 import { createSky, buildCampus } from './world/campus.js';
 import { buildBuildings } from './world/buildings.js';
 import { buildOutlets } from './world/outlets.js';
-import { buildHostelRooms, updateDoors, toggleDoor } from './world/hostelRoom.js';
+import { buildHostelRooms, updateDoors, toggleDoor, roomForStudent, roomContains, useStairs } from './world/hostelRoom.js';
 import { Player } from './entities/player.js';
 import { Guards } from './entities/guards.js';
 import { Net } from './net.js';
@@ -28,11 +28,15 @@ renderer.outputColorSpace = THREE.SRGBColorSpace;
 
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x0b1020);
+const campusRoot = new THREE.Group();
+campusRoot.position.set(-LAYOUT.worldOrigin.x, 0, -LAYOUT.worldOrigin.z);
+scene.add(campusRoot);
 const camera = new THREE.PerspectiveCamera(62, window.innerWidth / window.innerHeight, 0.1, 1400);
 camera.position.set(-130, 42, 70);
+campusRoot.add(camera);
 
 const world = {
-  scene,
+  scene: campusRoot,
   camera,
   renderer,
   colliders: [],
@@ -40,9 +44,13 @@ const world = {
   camBlockers: [],
   hideSpots: [],
   doors: [],
-  rooms: {},
+  rooms: [],
+  roomsByWing: { boys: [], girls: [] },
+  hostelBuildings: [],
+  stairs: [],
   streetLights: [],
   roomLights: [],
+  barriers: [],
   sky: null,
   player: null,
 };
@@ -80,6 +88,13 @@ function onStart(profile) {
   audio.init();
   audio.click();
 
+  const ownRoom = roomForStudent(world, profile.studentId, profile.wing);
+  const targetWing = oppositeWing(profile.wing);
+  const targetRoom = roomForStudent(world, profile.studentId, targetWing);
+  if (ownRoom) {
+    profile.spawn = ownRoom.spawn;
+    profile.assignedRoom = ownRoom.targetLabel;
+  }
   player = new Player(world, profile);
   world.player = player;
   state.started = true;
@@ -89,10 +104,7 @@ function onStart(profile) {
   state.gameMinutes = START_MINUTES;
   state.nightFactor = 0;
   state.bustedCooldown = 0.5;
-  state.targetRoom = targetRoomFor(profile.wing);
-  const targetWing = oppositeWing(profile.wing);
-  const targetDoor = world.rooms[targetWing];
-  if (targetDoor?.inside) state.targetRoom.inside = targetDoor.inside;
+  state.targetRoom = targetRoom;
   guards.resetCurfew();
 
   hud.showGame(profile);
@@ -100,7 +112,7 @@ function onStart(profile) {
   hud.setStealth({ safe: true, hidden: false });
   hud.setDetection(0);
   hud.setPairStatus('Not paired — enter a Student ID and press Pair');
-  hud.addChatLine({ system: true, text: `Welcome ${profile.studentId}. You are in the ${profile.wing === 'boys' ? "Boys'" : "Girls'"} Hostel wing.` });
+  hud.addChatLine({ system: true, text: `Welcome ${profile.studentId}. Your room is ${ownRoom ? ownRoom.targetLabel : 'not assigned'}.` });
   hud.addChatLine({ system: true, text: `Objective: after the 7:00 PM whistle, reach ${state.targetRoom.targetLabel}. Press T to skip to 7:00 PM.` });
   hud.toast(`Sneak to ${state.targetRoom.targetLabel} after 7:00 PM`, '', 5000);
 
@@ -199,8 +211,8 @@ function triggerCurfew() {
   guards.onCurfew();
   audio.whistle();
   hud.toast('7 baj gaye! Apne-apne hostel jao!', 'curfew', 7000);
-  hud.addChatLine({ system: true, text: '7:00 PM WHISTLE — guards locked down Nescafe / Cafe 2004 chokepoint & Hostel Rd!' });
-  hud.addChatLine({ system: true, text: 'Stay crouched in bushes, use cover, and avoid the flashlight cones. Reach the opposite wing Room 204.' });
+  hud.addChatLine({ system: true, text: "7:00 PM WHISTLE — guards lowered the Boys' and Girls' Hostel Rd barriers!" });
+  hud.addChatLine({ system: true, text: 'Stay crouched in bushes, use cover, and avoid the flashlight cones. Reach your assigned room in the opposite wing.' });
 }
 
 function triggerBusted(seenBy) {
@@ -241,9 +253,9 @@ function triggerMissionComplete() {
 // =====================================================================
 function setupLighting() {
   hemi = new THREE.HemisphereLight(0xffd9b0, 0x5c4a34, 0.9);
-  scene.add(hemi);
+  world.scene.add(hemi);
   ambient = new THREE.AmbientLight(0x38445a, 0.22);
-  scene.add(ambient);
+  world.scene.add(ambient);
 
   sun = new THREE.DirectionalLight(0xffb36b, 2.9);
   sun.castShadow = true;
@@ -256,8 +268,8 @@ function setupLighting() {
   sun.shadow.camera.far = 170;
   sun.shadow.bias = -0.00035;
   sun.shadow.normalBias = 0.045;
-  scene.add(sun);
-  scene.add(sun.target);
+  world.scene.add(sun);
+  world.scene.add(sun.target);
   sun.position.set(-60, 50, 40);
 
   scene.fog = new THREE.Fog(0xe6b78a, 55, 330);
@@ -334,9 +346,14 @@ function bindInput() {
     }
     if (code === 'KeyE' && !e.repeat) {
       if (state.nearDoor) {
-        const opened = toggleDoor(state.nearDoor);
-        audio.door();
-        hud.toast(`${opened ? 'Opened' : 'Closed'} ${state.nearDoor.label}`, '', 1500);
+        if (state.nearDoor.type === 'stairs') {
+          useStairs(player, state.nearDoor);
+          hud.toast(state.nearDoor.label, '', 1500);
+        } else {
+          const opened = toggleDoor(state.nearDoor);
+          audio.door();
+          hud.toast(`${opened ? 'Opened' : 'Closed'} ${state.nearDoor.label}`, '', 1500);
+        }
       }
       return;
     }
@@ -399,7 +416,8 @@ function updateNearDoor() {
   let near = null;
   let best = 3.1;
   if (player && !state.paused) {
-    for (const d of world.doors) {
+    for (const d of world.doors.concat(world.stairs)) {
+      if (Math.abs(player.pos.y - d.floorY) > 0.9) continue;
       const dx = player.pos.x - d.x;
       const dz = player.pos.z - d.z;
       const dist = Math.hypot(dx, dz);
@@ -411,8 +429,7 @@ function updateNearDoor() {
   }
   state.nearDoor = near;
   if (near && !hud.chatOpen) {
-    const wingLabel = near.wing === 'boys' ? "Boys'" : "Girls'";
-    hud.setPrompt(`${near.open ? 'Close' : 'Open'} Room 204 · ${wingLabel} Hostel B`);
+    hud.setPrompt(near.type === 'stairs' ? `E · ${near.label}` : `E · ${near.open ? 'Close' : 'Open'} ${near.label}`);
   } else {
     hud.setPrompt(null);
   }
@@ -475,14 +492,9 @@ function updateGame(dt) {
     guardResult = guards.update(dt, state.elapsed, player, audio);
     if (state.bustedCooldown > 0) state.bustedCooldown -= dt;
 
-    const inTarget =
-      state.targetRoom &&
-      player.pos.x > state.targetRoom.inside.minX &&
-      player.pos.x < state.targetRoom.inside.maxX &&
-      player.pos.z > state.targetRoom.inside.minZ &&
-      player.pos.z < state.targetRoom.inside.maxZ;
+    const inTarget = roomContains(state.targetRoom, player.pos);
 
-    // mission completion: curfew active + inside opposite wing Room 204
+    // Mission completion: curfew active + inside the assigned opposite-wing room.
     if (state.curfew && state.missionDone === false && inTarget) {
       triggerMissionComplete();
     }
@@ -547,7 +559,7 @@ function loop(now) {
     // cinematic drift behind the login screen
     const a = skyTime * 0.035;
     camera.position.set(-70 + Math.sin(a) * 55, 26 + Math.sin(a * 0.7) * 4, 38 + Math.cos(a) * 26);
-    camera.lookAt(-20, 5, -26);
+    camera.lookAt(-20 + campusRoot.position.x, 5, -26 + campusRoot.position.z);
     sun.target.position.set(-20, 0, -20);
     sun.position.set(-80, 52, 8);
     sun.target.updateMatrixWorld();

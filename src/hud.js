@@ -134,7 +134,7 @@ export class Hud {
 
   enableLogin() {
     this.el.playBtn.disabled = false;
-    this.el.loginStatus.textContent = 'Campus ready. Enter a Student ID and step outside.';
+    this.el.loginStatus.textContent = 'Campus ready. Enter a Student ID to start in your assigned hostel room.';
   }
 
   showGame(profile) {

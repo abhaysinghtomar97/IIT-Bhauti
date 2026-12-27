@@ -15,10 +15,18 @@ const CHOKEPOINT_X = -20;
 const GIRLS_SAFE_X = -8;
 
 export function isInAnyRoom(world, pos) {
-  for (const wing of Object.keys(world.rooms)) {
-    const r = world.rooms[wing];
-    const b = r.inside;
-    if (b && pos.x > b.minX && pos.x < b.maxX && pos.z > b.minZ && pos.z < b.maxZ) return true;
+  for (const room of world.rooms) {
+    const b = room.inside;
+    if (
+      b &&
+      Math.abs(pos.y - b.floorY) < 1 &&
+      pos.x > b.minX &&
+      pos.x < b.maxX &&
+      pos.z > b.minZ &&
+      pos.z < b.maxZ
+    ) {
+      return true;
+    }
   }
   return false;
 }
@@ -136,6 +144,10 @@ export class Guards {
     if (this.curfew) return;
     this.curfew = true;
     this.alert = 0;
+    for (const barrier of this.world.barriers) {
+      barrier.collider.enabled = true;
+      for (const arm of barrier.arms) arm.group.rotation.x = 0;
+    }
     for (const g of this.guards) {
       g.whistleTimer = 2.1;
       g.spot.intensity = 48;
@@ -147,6 +159,10 @@ export class Guards {
   resetCurfew() {
     this.curfew = false;
     this.alert = 0;
+    for (const barrier of this.world.barriers) {
+      barrier.collider.enabled = false;
+      for (const arm of barrier.arms) arm.group.rotation.x = arm.raisedRotation;
+    }
     for (const g of this.guards) {
       g.whistleTimer = 0;
       g.spot.intensity = 0;
@@ -249,8 +265,16 @@ export class Guards {
         if (dist > 2.6 && dot < 0.83) continue; // ~34 deg half angle
 
         // line of sight against solid occluders
-        this._origin.set(g.pos.x, 1.55, g.pos.z);
-        this._target.set(player.pos.x, 1.1, player.pos.z);
+        this._origin.set(
+          g.pos.x + this.world.scene.position.x,
+          1.55 + this.world.scene.position.y,
+          g.pos.z + this.world.scene.position.z
+        );
+        this._target.set(
+          player.pos.x + this.world.scene.position.x,
+          1.1 + this.world.scene.position.y,
+          player.pos.z + this.world.scene.position.z
+        );
         this._dir.copy(this._target).sub(this._origin);
         const len = this._dir.length();
         this._dir.divideScalar(len || 1);

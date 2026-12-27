@@ -10,6 +10,40 @@ function addPath(world, x, zFrom, zTo, width = 2.6) {
   addBox(world.scene, width, 0.09, len, M.sidewalk, x, 0.045, z, { tile: 2.2, cast: false });
 }
 
+function addCurfewBarrier(world, config) {
+  const { scene } = world;
+  const arms = [];
+  for (const side of [-1, 1]) {
+    const arm = new THREE.Group();
+    arm.position.set(config.x, 2.1, 0);
+    arm.rotation.x = side > 0 ? -Math.PI / 2 : Math.PI / 2;
+    scene.add(arm);
+    addBox(arm, 0.16, 0.16, 7, M.yellow, 0, 0, side * 3.5);
+    for (let z = 1; z < 7; z += 2) {
+      addBox(arm, 0.19, 0.19, 0.9, z % 4 === 1 ? M.red : M.white, 0, 0, side * z);
+    }
+    arms.push({ group: arm, raisedRotation: arm.rotation.x });
+  }
+  const post = addBox(scene, 0.65, 2.1, 0.65, M.concreteDark, config.x, 1.05, 0, { cast: true });
+  post.name = 'curfew-barrier-post';
+  const sign = makeSignMesh({
+    text: config.name,
+    bg: '#7e1f1c',
+    color: '#fff6e6',
+    border: '#f2f2f2',
+    width: 5.2,
+    height: 0.72,
+    radius: 4,
+  });
+  sign.position.set(config.x, 3.2, 0);
+  scene.add(sign);
+  const collider = boxCollider(world, config.x, LAYOUT.road.z, 0.45, LAYOUT.road.halfWidth * 2, {
+    tag: 'curfew-barrier',
+    enabled: false,
+  });
+  world.barriers.push({ arms, collider });
+}
+
 function makeTree(world, x, z, scale, rng, variant = 0, collide = true) {
   const group = new THREE.Group();
   group.position.set(x, 0, z);
@@ -186,7 +220,7 @@ export function buildCampus(world) {
   const ground = addPlane(
     scene,
     roadLen + 200,
-    320,
+    360,
     M.grass,
     roadMidX,
     -0.03,
@@ -202,14 +236,45 @@ export function buildCampus(world) {
     receive: true,
   }).name = 'hostel-road';
 
-  // Approach road from Main Gate to Hostel Rd
+  // Divided approach boulevard from the Main Gate to Rang Manch.
   const ar = LAYOUT.approachRoad;
   const arLen = ar.zMax - ar.zMin;
-  addPlane(scene, ar.width, arLen, M.asphalt, ar.x, 0.008, (ar.zMin + ar.zMax) / 2, {
-    tile: 7,
-    rotX: -Math.PI / 2,
-    receive: true,
+  const laneWidth = (ar.width - 2.2) / 2;
+  const laneOffset = 1.1 + laneWidth / 2;
+  for (const s of [-1, 1]) {
+    const laneX = ar.x + s * laneOffset;
+    addPlane(scene, laneWidth, arLen, M.asphalt, laneX, 0.008, (ar.zMin + ar.zMax) / 2, {
+      tile: 7,
+      rotX: -Math.PI / 2,
+      receive: true,
+    });
+    for (const edge of [-1, 1]) {
+      addPlane(
+        scene,
+        0.14,
+        arLen - 1,
+        flatMat(0xe8e2d2, 0.85),
+        laneX + edge * laneWidth / 2,
+        0.022,
+        (ar.zMin + ar.zMax) / 2,
+        { rotX: -Math.PI / 2, receive: false, cast: false }
+      );
+    }
+    for (let z = ar.zMin + 5; z < ar.zMax - 4; z += 8) {
+      addPlane(scene, 0.18, 3.2, flatMat(0xe6dfc9, 0.9), laneX, 0.024, z, {
+        rotX: -Math.PI / 2,
+        receive: false,
+        cast: false,
+      });
+    }
+  }
+  addBox(scene, 1.8, 0.1, arLen - 2, M.grass, ar.x, 0.055, (ar.zMin + ar.zMax) / 2, {
+    tile: 5,
+    cast: false,
   });
+  for (let z = ar.zMin + 6; z < ar.zMax - 5; z += 9) {
+    addBox(scene, 0.9, 0.55, 1.3, M.leafDark, ar.x, 0.32, z, { cast: true });
+  }
 
   // Road edge lines
   for (const zLine of [-road.halfWidth + 0.35, road.halfWidth - 0.35]) {
@@ -219,21 +284,20 @@ export function buildCampus(world) {
       cast: false,
     });
   }
-  for (const xLine of [ar.x - ar.width / 2 + 0.4, ar.x + ar.width / 2 - 0.4]) {
-    addPlane(scene, 0.16, arLen - 4, flatMat(0xe8e2d2, 0.85), xLine, 0.022, (ar.zMin + ar.zMax) / 2, {
-      rotX: -Math.PI / 2,
-      receive: false,
-      cast: false,
-    });
-  }
-
   // Dashed centre lines
   const dashMat = flatMat(0xe6dfc9, 0.9);
   for (let x = road.xMin + 4; x < road.xMax - 4; x += 9) {
     addPlane(scene, 3.4, 0.18, dashMat, x, 0.02, 0, { rotX: -Math.PI / 2, receive: false, cast: false });
   }
-  for (let z = ar.zMin + 5; z < ar.zMax - 4; z += 8) {
-    addPlane(scene, 0.18, 3.2, dashMat, ar.x, 0.022, z, { rotX: -Math.PI / 2, receive: false, cast: false });
+  // Zebra crossing at the gate approach.
+  for (let z = LAYOUT.mainGate.z - 13; z < LAYOUT.mainGate.z - 7; z += 1.2) {
+    for (const s of [-1, 1]) {
+      addPlane(scene, laneWidth - 0.5, 0.55, flatMat(0xf4f0e5, 0.95), ar.x + s * laneOffset, 0.028, z, {
+        rotX: -Math.PI / 2,
+        receive: false,
+        cast: false,
+      });
+    }
   }
 
   // Sidewalks (raised slabs) both sides of Hostel Rd
@@ -253,12 +317,65 @@ export function buildCampus(world) {
     addBox(scene, 2.2, 0.14, arLen, M.sidewalk, xc, 0.07, (ar.zMin + ar.zMax) / 2, { tile: 2.4, cast: false });
   }
 
+  const perimeter = LAYOUT.academicPerimeterRoad;
+  const perimeterLen = perimeter.southZ - road.z;
+  const perimeterMidZ = (perimeter.southZ + road.z) / 2;
+  for (const x of [perimeter.westX, perimeter.eastX]) {
+    addPlane(scene, perimeter.halfWidth * 2, perimeterLen, M.asphalt, x, 0.008, perimeterMidZ, {
+      tile: 7,
+      rotX: -Math.PI / 2,
+      receive: true,
+    });
+    for (const side of [-1, 1]) {
+      addBox(scene, 2.2, 0.14, perimeterLen, M.sidewalk, x + side * (perimeter.halfWidth + 2.2), 0.07, perimeterMidZ, {
+        tile: 2.4,
+        cast: false,
+      });
+    }
+  }
+  const southRoadLen = perimeter.eastX - perimeter.westX + perimeter.halfWidth * 2;
+  const southRoadX = (perimeter.eastX + perimeter.westX) / 2;
+  addPlane(scene, southRoadLen, perimeter.halfWidth * 2, M.asphalt, southRoadX, 0.008, perimeter.southZ, {
+    tile: 7,
+    rotX: -Math.PI / 2,
+    receive: true,
+  });
+  for (const side of [-1, 1]) {
+    addBox(
+      scene,
+      southRoadLen,
+      0.14,
+      2.2,
+      M.sidewalk,
+      southRoadX,
+      0.07,
+      perimeter.southZ + side * (perimeter.halfWidth + 2.2),
+      { tile: 2.4, cast: false }
+    );
+  }
+  for (const barrier of LAYOUT.barriers) addCurfewBarrier(world, barrier);
+
   // Walkways from Hostel Rd to hostels and outlets
   const allHostels = [...LAYOUT.boysHostels, ...LAYOUT.girlsHostels];
-  for (const h of allHostels) addPath(world, h.x, -10.4, -27.5, 2.4);
+  for (const h of allHostels) {
+    if (h.z > -60) addPath(world, h.x, -10.4, h.z + LAYOUT.hostel.depth / 2 + 1.5, 2.4);
+  }
+  // Hostel AC sits behind the Nescafe/court strip; its path skirts the west side of Hostel B.
+  const hostelAc = LAYOUT.boysHostels.find((h) => h.key === 'AC');
+  if (hostelAc) {
+    const approachX = hostelAc.x - 26;
+    const frontZ = hostelAc.z + LAYOUT.hostel.depth / 2 + 1.5;
+    addPath(world, approachX, -10.4, frontZ, 2.4);
+    addBox(world.scene, Math.abs(hostelAc.x - approachX), 0.09, 2.4, M.sidewalk, (hostelAc.x + approachX) / 2, 0.045, frontZ, {
+      tile: 2.2,
+      cast: false,
+    });
+  }
   addPath(world, -32, -10.4, -16.6, 3.0);
-  addPath(world, -6, -10.4, -14.8, 2.6);
-  addPath(world, 12, -10.4, -15.9, 2.6);
+  addPath(world, -80, -10.4, -14.8, 2.6);
+  addPath(world, -58, -10.4, -15.9, 2.6);
+  const cheCanteen = LAYOUT.outlets.cheCanteen;
+  addPath(world, cheCanteen.x, LAYOUT.road.halfWidth + 3.4, cheCanteen.z - cheCanteen.d / 2, 2.6);
   // Academic-courtyard paths, garden, and lawns flanking the gate approach.
   const se = LAYOUT.se;
   addPath(world, se.centralLawn.x, 60, 95, 4);
@@ -274,7 +391,129 @@ export function buildCampus(world) {
       receive: true,
     });
   }
-  addBox(scene, 30, 0.1, 5, M.concrete, se.rangManch.x, 0.05, 92.5, { tile: 2.8, cast: false });
+  const helipadField = se.grounds[1];
+  const helipadMat = flatMat(0xf4f2e9, 0.95);
+  const helipadRing = new THREE.Mesh(new THREE.TorusGeometry(4.4, 0.12, 8, 48), helipadMat);
+  helipadRing.rotation.x = -Math.PI / 2;
+  helipadRing.position.set(helipadField.x, 0.1, helipadField.z);
+  scene.add(helipadRing);
+  addPlane(scene, 0.7, 4.2, helipadMat, helipadField.x - 1.1, 0.105, helipadField.z, {
+    rotX: -Math.PI / 2,
+    receive: false,
+    cast: false,
+  });
+  addPlane(scene, 0.7, 4.2, helipadMat, helipadField.x + 1.1, 0.105, helipadField.z, {
+    rotX: -Math.PI / 2,
+    receive: false,
+    cast: false,
+  });
+  addPlane(scene, 3.0, 0.7, helipadMat, helipadField.x, 0.105, helipadField.z, {
+    rotX: -Math.PI / 2,
+    receive: false,
+    cast: false,
+  });
+  const rang = se.rangManch;
+  const forecourt = rang.forecourt;
+  const forecourtMat = flatMat(0x9d4737, 0.88);
+  addBox(scene, forecourt.w, 0.12, forecourt.d, forecourtMat, rang.x, 0.06, forecourt.z, {
+    tile: 2.2,
+    cast: false,
+  });
+  const paverJoint = flatMat(0x71352c, 0.95);
+  for (let x = rang.x - forecourt.w / 2 + 2.8; x < rang.x + forecourt.w / 2; x += 2.8) {
+    addPlane(scene, 0.045, forecourt.d - 0.25, paverJoint, x, 0.124, forecourt.z, {
+      rotX: -Math.PI / 2,
+      receive: false,
+      cast: false,
+    });
+  }
+  for (let z = forecourt.z - forecourt.d / 2 + 2.2; z < forecourt.z + forecourt.d / 2; z += 2.2) {
+    addPlane(scene, forecourt.w - 0.25, 0.045, paverJoint, rang.x, 0.124, z, {
+      rotX: -Math.PI / 2,
+      receive: false,
+      cast: false,
+    });
+  }
+
+  const garden = rang.rightGarden;
+  addBox(scene, garden.w, 0.1, garden.d, M.grass, garden.x, 0.05, garden.z, {
+    tile: 4,
+    cast: false,
+    receive: true,
+  });
+  for (const side of [-1, 1]) {
+    addBox(scene, 0.3, 0.24, garden.d + 0.3, M.concreteDark, garden.x + side * (garden.w / 2), 0.12, garden.z, {
+      cast: false,
+    });
+    addBox(scene, garden.w, 0.24, 0.3, M.concreteDark, garden.x, 0.12, garden.z + side * (garden.d / 2), {
+      cast: false,
+    });
+  }
+  for (const x of [garden.x - 10, garden.x + 10]) {
+    makeTree(world, x, garden.z, 0.65, rng, 1, false);
+  }
+  const flowerColors = [0xe34775, 0xf2c230, 0x8c65c7, 0xf3eee0];
+  for (let row = -1; row <= 1; row += 2) {
+    for (let i = 0; i < 6; i++) {
+      const x = garden.x + (i - 2.5) * 3.4;
+      const z = garden.z + row * 3.4;
+      const pot = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.2, 0.38, 10), M.concreteDark);
+      pot.position.set(x, 0.29, z);
+      pot.castShadow = true;
+      scene.add(pot);
+      const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.035, 0.5, 6), M.leafDark);
+      stem.position.set(x, 0.72, z);
+      scene.add(stem);
+      const blossom = new THREE.Mesh(new THREE.SphereGeometry(0.16, 8, 6), flatMat(flowerColors[i % flowerColors.length], 0.75));
+      blossom.position.set(x, 1.02, z);
+      blossom.castShadow = true;
+      scene.add(blossom);
+    }
+  }
+
+  const bumpZ = rang.speedBreakerZ;
+  const bumpBlack = flatMat(0x171719, 0.82);
+  const bumpYellow = flatMat(0xf2c230, 0.75);
+  for (const side of [-1, 1]) {
+    const laneX = ar.x + side * laneOffset;
+    addBox(scene, laneWidth, 0.16, 0.72, bumpBlack, laneX, 0.08, bumpZ, { cast: false });
+    const stripeWidth = laneWidth / 6;
+    for (let i = 0; i < 6; i++) {
+      if (i % 2 === 0) {
+        addBox(
+          scene,
+          stripeWidth - 0.04,
+          0.05,
+          0.74,
+          bumpYellow,
+          laneX - laneWidth / 2 + stripeWidth * (i + 0.5),
+          0.17,
+          bumpZ,
+          { cast: false }
+        );
+      }
+    }
+  }
+
+  const billboard = rang.billboard;
+  const screenMat = flatMat(0x050608, 0.32);
+  for (const xSide of [-1, 1]) {
+    addBox(scene, 0.28, 3.6, 0.28, M.metalDark, billboard.x + xSide * 3.3, 1.8, billboard.z, { cast: true });
+  }
+  addBox(scene, 8, 4.5, 0.38, screenMat, billboard.x, 5.25, billboard.z, { cast: false, receive: false });
+  addBox(scene, 8.3, 0.2, 0.55, M.metalDark, billboard.x, 7.6, billboard.z, { cast: true });
+  const billboardSign = makeSignMesh({
+    text: 'IIT BHAUTI',
+    sub: 'RANG MANCH',
+    bg: '#050608',
+    color: '#f2c230',
+    border: '#6f737a',
+    width: 7.2,
+    height: 2.4,
+    radius: 2,
+  });
+  billboardSign.position.set(billboard.x, 5.35, billboard.z + 0.22);
+  scene.add(billboardSign);
 
   // ---------------- Sports courts ----------------
   const courts = LAYOUT.courts;
@@ -446,9 +685,11 @@ export function buildCampus(world) {
   const bz = LAYOUT.boundaryZ;
   const gate = LAYOUT.mainGate;
   const wallMat = M.brick;
+  const minX = LAYOUT.bounds.minX;
+  const maxX = LAYOUT.bounds.maxX;
   for (const seg of [
-    [(-176 + (gate.x - gate.opening / 2)) / 2, gate.x - gate.opening / 2 - -176],
-    [((gate.x + gate.opening / 2) + 180) / 2, 180 - (gate.x + gate.opening / 2)],
+    [(minX + (gate.x - gate.opening / 2)) / 2, gate.x - gate.opening / 2 - minX],
+    [((gate.x + gate.opening / 2) + maxX) / 2, maxX - (gate.x + gate.opening / 2)],
   ]) {
     const [cx, len] = seg;
     if (len <= 0) continue;
@@ -486,21 +727,23 @@ export function buildCampus(world) {
   }
   // Hostel front corners (framing buildings)
   for (const h of allHostels) {
-    makeTree(world, h.x - 11.6, -29.2 + rng() * 2, 0.9 + rng() * 0.3, rng, 1);
+    const frontZ = h.z + LAYOUT.hostel.depth / 2 + 2;
+    const cornerZ = h.key === 'AC' ? frontZ + 5 : frontZ + rng() * 2;
+    makeTree(world, h.x - 11.6, cornerZ, 0.9 + rng() * 0.3, rng, 1);
     if (h.x === -86) {
       // keep the basketball court clear
       makeTree(world, h.x + 11.6, -34.5, 0.9 + rng() * 0.3, rng, 2);
     } else {
-      makeTree(world, h.x + 11.6, -29.2 + rng() * 2, 0.9 + rng() * 0.3, rng, 2);
+      makeTree(world, h.x + 11.6, cornerZ, 0.9 + rng() * 0.3, rng, 2);
     }
   }
   // Behind hostel rows
-  const backTrees = [-160, -141, -126, -110, -96, -78, -66, -46, -36, 16, 42, 46, 72, 76, 104, 106, 136, 140, 168];
+  const backTrees = [-160, -141, -126, -110, -46, -36, 16, 42, 46, 72, 76, 104, 106, 136, 140, 168];
   for (const x of backTrees) {
     makeTree(world, x, -58 - rng() * 6, 0.9 + rng() * 0.4, rng, Math.floor(rng() * 3));
   }
   // Trees around the two entrance lawns, clear of the academic block footprints.
-  for (const [x, z] of [[-126, 120], [-80, 120], [-126, 136], [-80, 136], [18, 120], [74, 120], [18, 136], [74, 136]]) {
+  for (const [x, z] of [[-126, 120], [-80, 120], [-126, 136], [-80, 136], [-6, 120], [46, 120], [-6, 136], [46, 136]]) {
     makeTree(world, x, z, 0.85 + rng() * 0.2, rng, Math.floor(rng() * 3));
   }
 
@@ -516,12 +759,12 @@ export function buildCampus(world) {
     [104, -12.0, 1.0],
     [-126, 120, 0.8],
     [-80, 120, 0.8],
-    [16, 120, 0.8],
-    [70, 120, 0.8],
+    [-6, 120, 0.8],
+    [46, 120, 0.8],
     [-126, 136, 0.8],
     [-80, 136, 0.8],
-    [16, 136, 0.8],
-    [70, 136, 0.8],
+    [-6, 136, 0.8],
+    [46, 136, 0.8],
     [-98, -24.5, 1.0],
     [70, -24.5, 1.0],
     [-134, -11.5, 1.0],

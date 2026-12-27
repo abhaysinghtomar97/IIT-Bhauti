@@ -200,6 +200,7 @@ const _target = new THREE.Vector3();
 const _desired = new THREE.Vector3();
 const _look = new THREE.Vector3();
 const _rayDir = new THREE.Vector3();
+const _rayOrigin = new THREE.Vector3();
 
 export class Player {
   constructor(world, profile) {
@@ -209,11 +210,11 @@ export class Player {
     this.wing = profile.wing;
     this.color = profile.color;
 
-    const spawn = LAYOUT.spawn[profile.wing];
-    this.pos = new THREE.Vector3(spawn.x, 0, spawn.z);
+    const spawn = profile.spawn || LAYOUT.spawn[profile.wing];
+    this.pos = new THREE.Vector3(spawn.x, spawn.y || 0, spawn.z);
     this.vel = new THREE.Vector3();
     this.yaw = spawn.yaw;
-    this.pitch = 0.12;
+    this.pitch = profile.spawn ? 0.32 : 0.12;
     this.modelYaw = 0;
     this.crouching = false;
     this.sprinting = false;
@@ -243,7 +244,7 @@ export class Player {
     this.knockPlayer = null;
     this.raycaster = new THREE.Raycaster();
     this.raycaster.far = 8;
-    this.camDist = 5.2;
+    this.camDist = profile.spawn ? 2.2 : 5.2;
     this.camPos = new THREE.Vector3();
     this.aimPoint = new THREE.Vector3();
     this.stepAcc = 0;
@@ -251,14 +252,14 @@ export class Player {
     this.cameraInitialized = false;
   }
 
-  respawn(x, z, yaw = this.yaw) {
-    this.pos.set(x, 0, z);
+  respawn(x, z, yaw = this.yaw, y = 0) {
+    this.pos.set(x, y, z);
     this.vel.set(0, 0, 0);
     this.yaw = yaw;
     this.pitch = 0.12;
     this.crouching = false;
     this.modelYaw = 0;
-    this.group.position.set(x, 0, z);
+    this.group.position.set(x, y, z);
     this.camDist = 5.2;
     this.cameraInitialized = false;
   }
@@ -302,7 +303,7 @@ export class Player {
     this.pos.z = Math.max(b.minZ, Math.min(b.maxZ, this.pos.z));
 
     this.speed = Math.hypot(this.vel.x, this.vel.z);
-    this.group.position.set(this.pos.x, 0, this.pos.z);
+    this.group.position.set(this.pos.x, this.pos.y, this.pos.z);
 
     // face velocity direction
     if (this.speed > 0.4) {
@@ -340,9 +341,20 @@ export class Player {
       if (this.stepAcc > strideLen) {
         this.stepAcc = 0;
         if (audio) {
+          const approach = LAYOUT.approachRoad;
+          const perimeter = LAYOUT.academicPerimeterRoad;
           const onRoad =
-            Math.abs(this.pos.z) < 7.3 ||
-            (Math.abs(this.pos.x - LAYOUT.approachRoad.x) < 5.2 && this.pos.z > 7 && this.pos.z < 99);
+            Math.abs(this.pos.z - LAYOUT.road.z) < LAYOUT.road.halfWidth + 0.3 ||
+            (Math.abs(this.pos.x - approach.x) < approach.width / 2 + 0.3 &&
+              this.pos.z > approach.zMin &&
+              this.pos.z < approach.zMax) ||
+            ((Math.abs(this.pos.x - perimeter.westX) < perimeter.halfWidth + 0.3 ||
+              Math.abs(this.pos.x - perimeter.eastX) < perimeter.halfWidth + 0.3) &&
+              this.pos.z >= LAYOUT.road.z - perimeter.halfWidth &&
+              this.pos.z <= perimeter.southZ + perimeter.halfWidth) ||
+            (Math.abs(this.pos.z - perimeter.southZ) < perimeter.halfWidth + 0.3 &&
+              this.pos.x >= perimeter.westX - perimeter.halfWidth &&
+              this.pos.x <= perimeter.eastX + perimeter.halfWidth);
           audio.footstep(wantSprint, onRoad ? 'asphalt' : 'grass');
         }
       }
@@ -354,23 +366,50 @@ export class Player {
   }
 
   updateCamera(dt) {
-    const target = _target.set(this.pos.x, 1.62 - this.rig.crouch * 0.5, this.pos.z);
+    const indoors = this.world.hostelBuildings.some(({ data }) =>
+      Math.abs(this.pos.x - data.x) < LAYOUT.hostel.width / 2 &&
+      Math.abs(this.pos.z - data.z) < LAYOUT.hostel.depth / 2
+    );
+    const camera = this.world.camera;
+    const target = _target.set(this.pos.x, this.pos.y + 1.62 - this.rig.crouch * 0.5, this.pos.z);
     const f = _fwd.set(-Math.sin(this.yaw), 0, -Math.cos(this.yaw));
     const r = _right.set(Math.cos(this.yaw), 0, -Math.sin(this.yaw));
+    if (indoors) {
+      this.group.visible = false;
+      if (camera.fov !== 68) {
+        camera.fov = 68;
+        camera.updateProjectionMatrix();
+      }
+      camera.position.set(target.x, target.y, target.z);
+      camera.lookAt(
+        target.x + f.x * 10 + this.world.scene.position.x,
+        target.y - Math.sin(this.pitch) * 10 + this.world.scene.position.y,
+        target.z + f.z * 10 + this.world.scene.position.z
+      );
+      this.cameraInitialized = true;
+      return;
+    }
+    this.group.visible = true;
+    if (camera.fov !== 62) {
+      camera.fov = 62;
+      camera.updateProjectionMatrix();
+    }
     const cosP = Math.cos(this.pitch);
     const sinP = Math.sin(this.pitch);
     const baseDist = 5.0;
+    const cameraLift = 0.55;
     _desired
       .copy(target)
       .addScaledVector(f, -baseDist * cosP)
       .addScaledVector(r, 0.85)
-      .add(new THREE.Vector3(0, 0.55 + sinP * baseDist, 0));
+      .add(new THREE.Vector3(0, cameraLift + sinP * baseDist, 0));
 
     _rayDir.copy(_desired).sub(target);
     const maxDist = _rayDir.length();
     _rayDir.divideScalar(maxDist || 1);
 
-    this.raycaster.set(target, _rayDir);
+    _rayOrigin.copy(target).add(this.world.scene.position);
+    this.raycaster.set(_rayOrigin, _rayDir);
     this.raycaster.far = maxDist + 0.3;
     let allowed = maxDist;
     if (this.world.camBlockers.length) {
@@ -380,7 +419,7 @@ export class Player {
       }
     }
     // avoid camera going under ground
-    const wantedY = target.y + (0.55 + sinP * baseDist);
+    const wantedY = target.y + cameraLift + sinP * baseDist;
     if (wantedY < 0.5) {
       allowed = Math.min(allowed, ((target.y - 0.5) / Math.max(0.001, target.y - wantedY)) * maxDist);
     }
@@ -397,11 +436,14 @@ export class Player {
       this.camPos.lerp(_desired, 1 - Math.exp(-dt * 22));
     }
 
-    const cam = this.world.camera;
-    cam.position.copy(this.camPos);
+    camera.position.copy(this.camPos);
     // subtle head-bob on camera
-    cam.position.y += Math.sin(this.rig.phase * 2) * 0.018 * Math.min(1, this.speed / 4);
+    camera.position.y += Math.sin(this.rig.phase * 2) * 0.018 * Math.min(1, this.speed / 4);
     _look.copy(target).addScaledVector(f, 6).add(new THREE.Vector3(0, 0.18, 0));
-    cam.lookAt(_look);
+    camera.lookAt(
+      _look.x + this.world.scene.position.x,
+      _look.y + this.world.scene.position.y,
+      _look.z + this.world.scene.position.z
+    );
   }
 }

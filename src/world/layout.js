@@ -1,14 +1,21 @@
 export const LAYOUT = {
-  bounds: { minX: -176, maxX: 180, minZ: -80, maxZ: 154 },
+  // Source-frame Central Ground position; campusRoot translates it to world (0, 0).
+  worldOrigin: { x: -43, z: 77.5 },
+  bounds: { minX: -190, maxX: 180, minZ: -120, maxZ: 180 },
   road: { z: 0, halfWidth: 7, xMin: -176, xMax: 180 },
+  academicPerimeterRoad: { westX: -181, eastX: 100, southZ: 126, halfWidth: 5 },
+  barriers: [
+    { name: "BOYS' BARRIER", x: -145 },
+    { name: "GIRLS' BARRIER", x: 75 },
+  ],
   sidewalkOuter: 10.5,
   hostel: { width: 18, depth: 22, height: 15.5, stories: 5, floorH: 3.1 },
-  annex: { width: 6.6, depth: 5.6, height: 3.05, doorWidth: 1.5, roomDx: { boys: -5, girls: 5 } },
   boysHostels: [
     { key: 'D', name: "BOYS' HOSTEL D", x: -150, z: -42 },
     { key: 'C', name: "BOYS' HOSTEL C", x: -118, z: -42 },
     { key: 'B', name: "BOYS' HOSTEL B", x: -86, z: -42, room: true },
     { key: 'A', name: "BOYS' HOSTEL A", x: -54, z: -42 },
+    { key: 'AC', name: "BOYS' HOSTEL AC", x: -76, z: -78 },
   ],
   girlsHostels: [
     { key: 'A', name: "GIRLS' HOSTEL A", x: 26, z: -42 },
@@ -19,8 +26,8 @@ export const LAYOUT = {
   ],
   outlets: {
     cafe2004: { x: -32, z: -20.5, w: 22, d: 8, h: 4.7 },
-    nescafe: { x: -6, z: -17.6, w: 10, d: 6, h: 4.3 },
-    cheCanteen: { x: 154, z: -14.8, w: 11, d: 7, h: 4.6 },
+    nescafe: { x: -80, z: -17.6, w: 10, d: 6, h: 4.3 },
+    cheCanteen: { x: 154, z: 14.8, w: 11, d: 7, h: 4.6, rotY: Math.PI },
     urbanVadaPav: { x: -126, z: -14.8, w: 5.2, d: 5, h: 3.7 },
     amul: { x: -69, z: -14.6, w: 5, d: 4.4, h: 3.4 },
     samocha: { x: -57.5, z: -14.6, w: 5, d: 4.4, h: 3.4 },
@@ -31,9 +38,10 @@ export const LAYOUT = {
     basketball: { x: -70, z: -25, w: 15, d: 11 },
   },
   se: {
+    psitTower: { x: -43, z: 17, w: 22, d: 12, h: 18, stories: 5 },
     academicBlocks: [
       { name: 'G BLOCK', rearName: 'AA BLOCK', x: -145, z: 20, w: 26, d: 18, h: 13, stories: 4 },
-      { name: 'H BLOCK', rearName: 'R BLOCK', x: 36, z: 20, w: 22, d: 16, h: 14, stories: 4 },
+      
       { name: 'J BLOCK', x: 75, z: 20, w: 26, d: 18, h: 13, stories: 4 },
       { name: 'E BLOCK', x: -156, z: 44, w: 16, d: 14, h: 12, stories: 4 },
       { name: 'F BLOCK', x: -106, z: 44, w: 18, d: 11, h: 12, stories: 4, rotY: -Math.PI / 4 },
@@ -50,20 +58,29 @@ export const LAYOUT = {
       { name: 'S BLOCK', x: -145, z: 107, w: 26, d: 18, h: 13, stories: 4 },
       { name: 'R BLOCK', x: 60, z: 107, w: 26, d: 18, h: 13, stories: 4 },
     ],
-    psitTower: { x: -43, z: 17, w: 22, d: 12, h: 18, stories: 5 },
+    
     admin: { x: -43, z: 35, w: 30, d: 15, h: 16, stories: 5 },
-    townHall: { x: -43, z: 54.5, w: 24, d: 7, h: 6, stories: 2 },
-    rangManch: { x: -43, z: 98, w: 24, d: 6 },
+    townHall: { x: -43, z: 56.5, w: 24, d: 7, h: 6, stories: 2 },
+    rangManch: {
+      x: -43,
+      z: 99,
+      w: 40,
+      d: 9,
+      forecourt: { w: 56, d: 11, z: 109 },
+      rightGarden: { x: 7, z: 110, w: 28, d: 12 },
+      speedBreakerZ: 118,
+      billboard: { x: -22, z: 116 },
+    },
     centralLawn: { x: -43, z: 77.5, w: 28, d: 34 },
     grounds: [
-      { x: -102, z: 130, w: 64, d: 26 },
-      { x: 46, z: 130, w: 64, d: 26 },
+      { x: -108, z: 144, w: 64, d: 18 },
+      { x: 22, z: 144, w: 64, d: 18 },
     ],
-    underConstruction: { xMin: -134, xMax: -110, zMin: -30, zMax: -18 },
+    underConstruction: { xMin: 105, xMax: 155, zMin: -106, zMax: -80 },
   },
-  mainGate: { x: -20, z: 148, opening: 12 },
-  approachRoad: { x: -20, zMin: 10.5, zMax: 154, width: 10 },
-  boundaryZ: 145,
+  mainGate: { x: -43, z: 171, opening: 16 },
+  approachRoad: { x: -43, zMin: 114.5, zMax: 178, width: 14 },
+  boundaryZ: 168,
   curfewChokepoint: { x: -19, z: -10.5 },
   spawn: {
     boys: { x: -54, z: -13, yaw: Math.PI },
@@ -72,31 +89,6 @@ export const LAYOUT = {
   roomNpc: null,
 };
 
-export function roomInfo(wing) {
-  const list = wing === 'boys' ? LAYOUT.boysHostels : LAYOUT.girlsHostels;
-  const hostel = list.find((h) => h.room);
-  const frontZ = hostel.z + LAYOUT.hostel.depth / 2;
-  const ax = hostel.x + LAYOUT.annex.roomDx[wing];
-  const az = frontZ + LAYOUT.annex.depth / 2 - 0.5;
-  return {
-    hostel,
-    wing,
-    x: ax,
-    z: az,
-    frontZ: az + LAYOUT.annex.depth / 2,
-    doorX: ax,
-    targetLabel: `${wing === 'boys' ? "BOYS'" : "GIRLS'"} HOSTEL B · ROOM 204`,
-  };
-}
-
 export function oppositeWing(wing) {
   return wing === 'boys' ? 'girls' : 'boys';
-}
-
-export function targetRoomFor(wing) {
-  return roomInfo(oppositeWing(wing));
-}
-
-export function ownRoomFor(wing) {
-  return roomInfo(wing);
 }

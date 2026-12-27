@@ -41,6 +41,7 @@ export function resolveCircle(pos, radius, colliders) {
   for (let i = 0; i < colliders.length; i++) {
     const c = colliders[i];
     if (!c.enabled) continue;
+    if (Number.isFinite(c.floorY) && Math.abs(pos.y - c.floorY) > 0.9) continue;
     const nx = Math.max(c.minX, Math.min(pos.x, c.maxX));
     const nz = Math.max(c.minZ, Math.min(pos.z, c.maxZ));
     let dx = pos.x - nx;

@@ -2,7 +2,7 @@
 
 A realistic 3D, GTA-style campus stealth & multiplayer browser game built from your IIT Bhauti / PSIT reference photos, satellite layout, textures, and sky panoramas.
 
-> **Goal:** Wait for the 7:00 PM curfew whistle, slip past the guards patrolling Hostel Rd, cross into the opposite hostel wing, and reach **Room 204** for the GF/BF meetup — or pair up with a real player online and follow the heart waypoint.
+> **Goal:** Start in your assigned hostel room, wait for the 7:00 PM curfew whistle, then slip past the guards and reach your assigned room in the opposite hostel wing — or pair up with a real player online and follow the heart waypoint.
 
 ---
 
@@ -34,7 +34,7 @@ npm run dev               # http://localhost:5173
 npm run dev:all
 ```
 
-Open `http://localhost:5173`, enter your Student ID / wing / hoodie color, press **ENTER CAMPUS**.
+Open `http://localhost:5173`, enter your Student ID / wing / hoodie color, and press **ENTER CAMPUS**. Your ID deterministically selects a room in your chosen wing; gameplay starts inside that room.
 
 ### Controls
 
@@ -44,7 +44,7 @@ Open `http://localhost:5173`, enter your Student ID / wing / hoodie color, press
 | Mouse (pointer lock) | GTA over-the-shoulder free look |
 | `Shift` | Sprint |
 | `C` | Toggle crouch / hide (works in bushes) |
-| `E` | Open/close nearby Room 204 door |
+| `E` | Open/close a hostel or room door; use a nearby stair landing |
 | `Enter` | Chat (floating overhead bubbles) |
 | `T` | Jump to 7:00 PM curfew (testing) |
 | `Esc` | Release mouse |
@@ -53,21 +53,18 @@ Click the game view to capture the mouse; click again if focus is lost.
 
 ---
 
-## Campus Layout (from satellite + photo analysis)
+  ## Campus Layout (from satellite + photo analysis)
 
-- **Spine:** `Hostel Rd` runs SW → NE between sidewalk rows, streetlights, and trees.
-- **NW side (Hostel/Outlet zone):**
-  - Boys' wing (SW): `BOYS HOSTEL D → C → B → A`, with **Badminton Court** (between C & D, x≈-134), **Basketball Court** (between A & B, x≈-70), **Urban Vada Pav** (front of C), **Amul / Samocha / Brio** outlets row (front of A/B), **Open gym / lawns** around.
-  - **7:00 PM chokepoint (center):** **Cafe 2004** (long low red-brick building, black "cafe 2004" boards, potted plants) + **Nescafé** (red-branded counter kiosk); guards lock this stretch.
-  - Girls' wing (NE): `GIRLS HOSTEL A → B → C → D → E` + **CHE CANTEEN**.
-  - **Enterable Room 204** annex on the front of **Boys' Hostel B** and **Girls' Hostel B** (door opens with `E`, interior matches photo: two maroon-mattress beds, study table, black chair, blue steel almirah with mirror, ceiling fan, tube light, green door, bottle, window with bars).
-- **SE academic courtyard (across Hostel Rd):**
-  - The map-based block plan includes **G / AA**, **H / R**, **J**, **A–F**, **K–N**, **P–Q**, and **R–S**: outer lettered rows, diagonal inner blocks, and the central lawn.
-  - **PSIT Tower**, the enlarged **Main Building (Admin)**, and **Town Hall** occupy the rear/center axis; **Rang Manch** fronts the lawn.
-  - The approach road remains clear on its own axis; academic buildings are positioned outside the road and sidewalk corridor.
-  - Two large landscaped grounds sit on either side of the main approach near the south boundary.
-  - **UNDER CONSTRUCTION ZONE** is back on the hostel side between Urban Vada Pav and Boys' Hostel C (dust, sand mounds, cover walls, rebar, and site shed).
-  - **MAIN GATE** at the south boundary: red-brick "IN" arch, glass guard cabin, green sliding gate, yellow/red `IIT BHAUTI` barricades, boundary wall.
+  - **Coordinate orientation:** the rendered map places the center of the Central Ground at `(0, 0)`. South / Main Gate is positive Z; Hostel Rd, hostels, and food outlets are north at negative Z. The camera, buildings, player, guards, collisions, and multiplayer avatars share the same translated campus frame.
+  - **Academic road loop:** Hostel Rd forms the north edge behind G Block, Admin/Tower, and J Block. West/east perimeter roads and a south perimeter road close the loop around the quadrangle, with sidewalks kept outside the building footprints.
+  - **Main academic quadrangle:** the Central Ground is enclosed by red-brick blocks. The west outer row runs **S → A → C → E → G** south-to-north, with angled **B / D / F** blocks inside. The east outer row runs **R → P → M → K → J**, with angled **Q / N / L** blocks inside. G/H face inward; their reverse elevations are signed **AA / R**.
+  - **Center axis:** Rang Manch sits on the south edge of the Central Ground; Admin/Town Hall and the taller IIT Bhauti Tower sit north of it. Admin is the largest building and has a columned portico, upper glass band, and cream jaali crown. Academic blocks use pointed window details, folded roof panels, and roof solar arrays.
+  - **Rang Manch entrance:** three pitched concrete canopy peaks, flanking pergola slats, brick colonnade, recessed double-height glass lobby, pointed-arch wing windows, six terracotta steps, and two access ramps. A brick-paved forecourt meets the driveway; the right lawn has curbs, flowering pots, ornamental trees, and a road-facing LED board. A black/yellow speed breaker sits on the approach.
+  - **Front entrance / grounds:** the divided boulevard runs from the south Main Gate to Rang Manch with a planted median. The left arch lane is marked **IN**, the right **OUT**. Two open grounds flank the approach; the southeast lawn has a white helipad marking.
+  - **Hostels/outlet strip:** across Hostel Rd, west-to-east are Boys' Hostels D/C, the badminton court between them, Urban, Amul/Brio/Samocha, Nescafe and the basketball court, Cafe 2004, then Girls' Hostels A–E. Boys' Hostel AC is behind the Nescafe/court strip. CHE Canteen is across Hostel Rd on its south side, facing Girls' Hostel E. All five Girls' hostels, plus Boys' Hostel B for player room assignment, have five furnished room floors with eight labeled rooms per floor and stair landings; there is no detached Room 204 annex.
+  - **Curfew barriers:** named Boys' and Girls' barriers sit by G and J respectively. Their arms lower and their collision bounds activate at the 7:00 PM whistle.
+  - **Construction flank:** the sand, cover walls, rebar, bags, and site hut are northeast of the girls' hostel row, clear of the academic road loop.
+  - **MAIN GATE:** red-brick arch, left-side glass guard cabin, green sliding gates, zebra crossing, and yellow/red `IIT BHAUTI` barricades.
 - **Sky:** `sky/golden.webp` at 6:52 PM → fades to a starry night panorama at 7:00 PM.
 
 ---
@@ -78,9 +75,9 @@ Click the game view to capture the mouse; click again if focus is lost.
 2. Clock starts **6:52 PM** and advances; `T` jumps to 7:00 PM.
 3. At **7:00 PM**, guards blow the **pea-whistle**, broadcast **"7 baj gaye! Apne-apne hostel jao!"**, windows/streetlights warm up, and guards switch on volumetric flashlight cones.
 4. Your own wing side of the NW lawn is **SAFE**. Crossing Hostel Rd, the SE side, or the opposite wing is **EXPOSED**.
-5. Sneak using **crouch + bushes** (HIDDEN), building cover, and the under-construction flank to reach the opposite wing's **Room 204**.
+5. Sneak using **crouch + bushes** (HIDDEN), building cover, and the under-construction flank to reach your ID-assigned room in the opposite wing.
 6. Detection builds when you stand in a guard's cone in line of sight → **BUSTED!** overlay → respawn at your hostel gate.
-7. Reaching the target room after curfew completes the **GF/BF Hostel Meetup** mission.
+7. Reaching the assigned target room after curfew completes the **GF/BF Hostel Meetup** mission. Rooms are generated on every hostel floor and use E-interactable doors; E at a stair landing changes floors.
 8. **Multiplayer:** other players see your avatar/ID live; chat with overhead bubbles; Pair Up by Student ID to get a live heart beacon + distance to your partner.
 
 ---
@@ -91,21 +88,21 @@ Click the game view to capture the mouse; click again if focus is lost.
 IIT Bhauti/
 ├── index.html               # login, HUD, overlays, chat, radar
 ├── style.css                # full UI styling
-├── server.js                # Express + Socket.io backend (TODO - next)
+├── server.js                # ✔ Express + Socket.io backend
 ├── vite.config.js
 ├── public/
 │   ├── textures/            # copied PBR textures (asphalt, brick, grass, ...)
 │   ├── sky/                 # golden.webp, day.webp
 │   └── images/              # aerial.jpg, gate.webp, room.webp
 ├── src/
-│   ├── main.js              # boot, game loop, clock, lighting (TODO)
+│   ├── main.js              # ✔ boot, game loop, clock, lighting
 │   ├── audio.js             # ✔ Web Audio synthesized sounds
 │   ├── signage.js           # ✔ canvas signs, wall text, sprites, chat bubbles, courts
-│   ├── net.js               # Socket.io client, remote avatars, pairing (TODO)
-│   ├── hud.js               # login, clock, objective, radar, chat, busted (TODO)
+│   ├── net.js               # ✔ Socket.io client, remote avatars, pairing
+│   ├── hud.js               # ✔ login, clock, objective, radar, chat, busted
 │   ├── entities/
 │   │   ├── player.js        # ✔ articulated rig, GTA camera, collisions, footsteps
-│   │   └── guards.js        # patrol AI, whistle, flashlights, detection (TODO)
+│   │   └── guards.js        # ✔ patrol AI, whistle, flashlights, detection
 │   └── world/
 │       ├── layout.js        # ✔ campus coordinates & room info
 │       ├── helpers.js       # ✔ AABB colliders, circle resolve, RNG
@@ -113,7 +110,7 @@ IIT Bhauti/
 │       ├── campus.js        # ✔ ground, roads, courts, construction, trees, bushes, sky
 │       ├── buildings.js     # ✔ hostels, admin, academic, auditorium, main gate
 │       ├── outlets.js       # ✔ Cafe 2004, Nescafe, CHE Canteen, Urban Vada Pav, Amul, Samocha, Brio
-│       └── hostelRoom.js    # ✔ enterable Room 204 annex + furniture + doors
+│       └── hostelRoom.js    # ✔ hostel interiors, room doors, furniture, stairs
 ├── textures/                # original PBR textures (source)
 ├── sky/                     # original sky panoramas (source)
 ├── people/                  # Rocketbox-derived custom binary pack
@@ -129,16 +126,17 @@ IIT Bhauti/
 - [x] Analyzed satellite/aerial + outlet/gate/hostel-room reference photos; verified layout and spacing.
 - [x] Scaffolded Vite project (`package.json`, `vite.config.js`, `index.html`, `style.css`).
 - [x] Copied `textures/`, `sky/`, and key reference images into `public/`.
-- [x] Campus layout constants (`layout.js`) with exact coordinates for all hostels, outlets, courts, SE blocks, gate, Room 204 annexes.
+- [x] Campus layout constants (`layout.js`) with coordinates for hostels, outlets, courts, SE blocks, and gate.
 - [x] PBR material library using `asphalt/brick/concrete/grass/plaster/wood/stone/dust/cobble/bark` color + normal maps with world-scale UV tiling (`materials.js`).
 - [x] Canvas signage system: brand boards, wall lettering, name tags, chat bubbles, heart sprite, court textures (`signage.js`).
 - [x] Web Audio engine: synthesized pea-whistle double-blast, footsteps, door, success, busted, ambient day + night crickets (`audio.js`).
 - [x] Sky pipeline: camera-centered equirectangular golden/day sphere + generated starry night sphere, with crossfade handles (`campus.js`).
 - [x] Campus world: Hostel Rd, approach road, markings, sidewalks/curbs, walkways, plazas, badminton + basketball courts, under-construction flank (sand mounds, half-built cover walls, rebar, site shed, cement bags), trees, bushes/hide spots, streetlights, boundary wall (`campus.js`).
-- [x] Buildings: 9 red-brick hostels (5 stories, fins, slab bands, recessed glowing windows, jaali panels, balconies, entrance porch, mounted names), Main Building (Admin) with portico, PSIT Tower, Town Hall, Rang Manch, and map-arranged lettered academic blocks (`buildings.js`).
+- [x] Buildings: 10 red-brick hostels (including Hostel AC; 5 stories, fins, slab bands, recessed glowing windows, jaali panels, balconies, entrance porch, mounted names), Main Building (Admin) with portico, IIT Bhauti Tower, Town Hall, Rang Manch, and map-arranged lettered academic blocks (`buildings.js`).
 - [x] Main Gate ("IN" arch, glass cabin, green sliding gate, barricades) (`buildings.js`).
 - [x] Branded outlets: Cafe 2004, Nescafé, CHE Canteen, Urban Vada Pav, Amul, Samocha, Brio (`outlets.js`).
-- [x] Enterable Room 204 annexes on Boys' & Girls' Hostel B with full interior, animated hinged doors, ROOM 204 signage, interior lights/fan (`hostelRoom.js`).
+- [x] Removed the detached Room 204 annexes and generated enterable interiors in all five Girls' hostels plus Boys' Hostel B: five floors, eight furnished and labeled rooms per floor, animated doors, and stair landings (`hostelRoom.js`).
+- [x] Student IDs receive a stable room assignment; players start in their own room, can open room/hostel doors, and use E at stair landings to move between floors.
 - [x] Articulated human rig + walk/sprint/crouch/idle animation + GTA pointer-lock camera with wall collision + movement collisions + footsteps (`player.js`).
 - [x] Guard patrol AI, curfew lockdown, flashlight cones, bush-aware safe-zone/detection meter, and BUSTED respawn flow (`guards.js`, `main.js`).
 - [x] Login/profile persistence, live clock/countdown, objective tracker, radar, stealth badges, prompts, toasts, chat, and mission overlays (`hud.js`, `main.js`).
@@ -146,14 +144,20 @@ IIT Bhauti/
 - [x] Express + Socket.io backend with 20 Hz snapshots, join/leave/chat relay, pair matching, health endpoint, and `dist/` serving (`server.js`).
 - [x] Frontend boot, lighting rig, day/night transition, curfew event, game loop, pointer-lock input, mission logic, and radar feed (`main.js`).
 - [x] Production frontend build verified with `npm run build`; frontend and multiplayer HTTP endpoints verified locally.
-- [x] Mission target Room 204 interior bounds fixed so crossing the doorway reliably completes the room objective.
+- [x] Curfew mission now targets the player's ID-assigned room in the opposite hostel wing rather than a detached Room 204 annex.
 - [x] Added deployment manifests: `vercel.json` for the Vite frontend and `render.yaml` for the Socket.io backend.
 - [x] Fixed the golden-hour sky: copied `golden.webp` into `public/sky/`, replaced the visible cylinder edges with a camera-centered panorama sphere, and enabled depth testing so campus geometry renders in front.
-- [x] Rebuilt the SE academic courtyard from the attached map: PSIT Tower, Main Building (Admin), Town Hall, central lawn, Rang Manch, and labeled A–S block arrangement including G/AA and H/R opposite-side labels.
+- [x] Rebuilt the academic courtyard from the attached map: IIT Bhauti Tower, Main Building (Admin), Town Hall, Central Ground, Rang Manch, and labeled A–S block arrangement including G/AA and H/R opposite-side labels.
 - [x] Kept all academic building footprints and entrance canopies clear of the approach road and sidewalks; added two landscaped grounds beside the gate approach.
-- [x] CHE Canteen repositioned in front of Girls' Hostel E; construction zone moved between Urban Vada Pav and Boys' Hostel C.
+- [x] CHE Canteen placed across Hostel Rd from Girls' Hostel E, with its customer-facing front turned toward the hostel; the construction zone is on the northeast flank behind the girls' hostel row.
+- [x] Rebased the rendered campus so Central Ground is `(0, 0)`, north is negative Z, and Main Gate is south; realigned the approach road and gate on the center axis.
+- [x] Added the four-sided academic perimeter road, separated IN/OUT gate lanes, planted boulevard median, southeast helipad, Hostel AC, and curfew-controlled barriers beside G/J.
+- [x] Added Admin's upper glass ribbon and jaali crown, pointed academic window caps, footprint-sized folded roof panels/solar arrays, and restored the 7:00 PM dusk-to-night transition.
+- [x] Added an open-sided covered G–H–Admin–J route that can be walked from the G-side entrance to the J-side entrance.
+- [x] Rebuilt Rang Manch as a three-gable colonnaded entrance with pergolas, glazed lobby, pointed windows, six steps, ramps, a paved forecourt, speed breaker, and landscaped LED-screen lawn on the driveway's right.
 
 ### In Progress / Remaining ⏳
+- [ ] Extend the covered route to every academic block and model traversable interiors/door openings; the current G–H–Admin–J route is walkable but runs outside the facades.
 - [ ] Optional polish: `people/` + `things/` custom binary packs are not yet decoded (sky + textures + photos are integrated); swap procedural rigs/props for them if a loader is available.
 
 ### Not Yet Integrated (documented)

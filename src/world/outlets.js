@@ -149,6 +149,7 @@ function buildCheCanteen(world) {
   const o = LAYOUT.outlets.cheCanteen;
   const g = new THREE.Group();
   g.position.set(o.x, 0, o.z);
+  g.rotation.y = o.rotY || 0;
   world.scene.add(g);
   const front = o.d / 2;
   const green = flatMat(0x1f6b45, 0.7);

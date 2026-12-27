@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { LAYOUT } from './layout.js';
 import { M, addBox, flatMat } from './materials.js';
-import { boxCollider, markOccluder } from './helpers.js';
+import { addCollider, boxCollider, markOccluder } from './helpers.js';
 import { makeSignMesh, makeWallText } from '../signage.js';
 
 let _jaaliTex = null;
@@ -68,13 +68,39 @@ function buildHostel(world, h, wing) {
   const totalH = H.height;
   const halfW = H.width / 2;
   const halfD = H.depth / 2;
+  const accessible = wing === 'girls' || h.room;
 
-  // plinth
-  addBox(g, H.width + 0.5, 0.7, H.depth + 0.5, M.concreteDark, 0, 0.35, 0, { tile: 2.6 });
+  if (accessible) {
+    // Raised perimeter plinth leaves the ground-floor lobby open.
+    addBox(g, H.width + 0.5, 0.7, 0.5, M.concreteDark, 0, 0.35, halfD, { tile: 2.6 });
+    addBox(g, H.width + 0.5, 0.7, 0.5, M.concreteDark, 0, 0.35, -halfD, { tile: 2.6 });
+    for (const side of [-1, 1]) {
+      addBox(g, 0.5, 0.7, H.depth, M.concreteDark, side * halfW, 0.35, 0, { tile: 2.6 });
+    }
+  } else {
+    addBox(g, H.width + 0.5, 0.7, H.depth + 0.5, M.concreteDark, 0, 0.35, 0, { tile: 2.6 });
+  }
   // main body
   const body = addBox(g, H.width, totalH, H.depth, M.brick, 0, totalH / 2 + 0.3, 0, { tile: 2.3 });
   markOccluder(world, body);
-  boxCollider(world, h.x, h.z, H.width, H.depth, { tag: 'hostel', wing });
+  if (accessible) {
+    const wallThickness = 0.5;
+    const frontZ = h.z + halfD;
+    const backZ = h.z - halfD;
+    addCollider(world, h.x - halfW, h.x - halfW + wallThickness, h.z - halfD, h.z + halfD, { tag: 'hostel-wall', wing });
+    addCollider(world, h.x + halfW - wallThickness, h.x + halfW, h.z - halfD, h.z + halfD, { tag: 'hostel-wall', wing });
+    addCollider(world, h.x - halfW, h.x + halfW, backZ - wallThickness, backZ, { tag: 'hostel-wall', wing });
+    const entryWidth = 3.2;
+    const frontSegment = (H.width - entryWidth) / 2;
+    for (const side of [-1, 1]) {
+      const cx = h.x + side * (entryWidth / 2 + frontSegment / 2);
+      addCollider(world, cx - frontSegment / 2, cx + frontSegment / 2, frontZ - wallThickness, frontZ, { tag: 'hostel-wall', wing });
+    }
+    const hostel = { data: h, wing, group: g, entryX: h.x, entryZ: frontZ - 0.18 };
+    world.hostelBuildings.push(hostel);
+  } else {
+    boxCollider(world, h.x, h.z, H.width, H.depth, { tag: 'hostel', wing });
+  }
 
   // floor slabs + roof
   for (let f = 1; f <= stories; f++) {
@@ -159,9 +185,13 @@ function buildHostel(world, h, wing) {
   }
   addBox(g, 4.2, 0.16, 1.7, M.concrete, 0, 0.14, halfD + 1.1, { tile: 2.2, cast: false });
   addBox(g, 4.2, 0.16, 0.9, M.concrete, 0, 0.3, halfD + 0.55, { tile: 2.2, cast: false });
-  // dark glass doorway
-  addBox(g, 2.5, 2.75, 0.14, M.glassBlue, 0, 1.68, halfD + 0.06, { cast: false, receive: false });
-  addBox(g, 0.1, 2.75, 0.18, M.metalDark, 0, 1.68, halfD + 0.1, { cast: false });
+  // Glass entrance frame; the moving door is installed with the interior.
+  addBox(g, 0.12, 2.75, 0.18, M.metalDark, -1.6, 1.68, halfD + 0.1, { cast: false });
+  addBox(g, 0.12, 2.75, 0.18, M.metalDark, 1.6, 1.68, halfD + 0.1, { cast: false });
+  addBox(g, 3.32, 0.14, 0.18, M.metalDark, 0, 3.08, halfD + 0.1, { cast: false });
+  if (!accessible) {
+    addBox(g, 2.5, 2.75, 0.14, M.glassBlue, 0, 1.68, halfD + 0.06, { cast: false, receive: false });
+  }
   // warm lobby light above door
   addBox(g, 1.7, 0.14, 0.3, M.lampGlow, 0, 3.14, halfD + 0.6, { cast: false, receive: false });
 
@@ -199,17 +229,29 @@ function buildHostel(world, h, wing) {
 }
 
 function addWindowGrid(g, world, opts) {
-  const { frontZ, width, height, stories, cols, baseY = 0.4, floorH, litMod = 3 } = opts;
+  const { frontZ, width, stories, cols, baseY = 0.4, floorH, litMod = 3, pointed = false } = opts;
   const spacing = width / (cols + 1);
+  const archShape = new THREE.Shape();
+  archShape.moveTo(-0.625, 0);
+  archShape.lineTo(0.625, 0);
+  archShape.lineTo(0, 0.62);
+  archShape.closePath();
+  const archGeometry = pointed ? new THREE.ShapeGeometry(archShape) : null;
   for (let f = 0; f < stories; f++) {
     const wy = baseY + f * floorH + floorH * 0.56;
     for (let c = 1; c <= cols; c++) {
       const wx = -width / 2 + spacing * c;
       const lit = (f * 2 + c) % litMod === 0;
+      const glass = lit ? M.windowGlow : M.windowDim;
       addBox(g, 1.25, 1.8, 0.14, lit ? M.windowGlow : M.windowDim, wx, wy, frontZ + 0.03, {
         cast: false,
         receive: false,
       });
+      if (archGeometry) {
+        const arch = new THREE.Mesh(archGeometry, glass);
+        arch.position.set(wx, wy + 0.9, frontZ + 0.105);
+        g.add(arch);
+      }
     }
   }
 }
@@ -251,11 +293,27 @@ function buildAcademic(world, s, innerLabel = 'G BLOCK', rearLabel = 'AA BLOCK')
     baseY: 0.4,
     floorH,
     litMod: 3,
+    pointed: true,
   });
 
-  // solar panels on roof
-  for (let i = 0; i < 4; i++) {
-    addBox(g, 7.5, 0.14, 4.2, M.sunPanel, -14 + i * 9, s.h + 1.2, -3, { rotX: -0.22, cast: false });
+  // Folded-plate roof panels and solar arrays sized to each block footprint.
+  const roofPanelCount = Math.max(3, Math.floor(s.w / 4.5));
+  const roofPanelWidth = (s.w + 2.2) / roofPanelCount;
+  for (let i = 0; i < roofPanelCount; i++) {
+    const x = -halfW - 1.1 + roofPanelWidth * (i + 0.5);
+    addBox(g, roofPanelWidth + 0.2, 0.18, s.d + 2.2, M.concrete, x, s.h + 1.17 + (i % 2) * 0.22, 0, {
+      rotZ: i % 2 ? -0.14 : 0.14,
+      cast: true,
+    });
+  }
+  const solarCount = Math.max(2, Math.floor((s.w - 2) / 6));
+  const solarStep = (s.w - 4) / solarCount;
+  for (let i = 0; i < solarCount; i++) {
+    const x = -halfW + 2 + solarStep * (i + 0.5);
+    addBox(g, Math.min(3.8, solarStep - 0.8), 0.14, Math.min(4.2, s.d - 3), M.sunPanel, x, s.h + 1.52, -1.2, {
+      rotX: -0.22,
+      cast: false,
+    });
   }
   // entrance canopy
   addBox(g, 12, 0.34, 4.2, M.concrete, 0, 4.0, halfD + 1.9, { tile: 2.8 });
@@ -365,6 +423,49 @@ function buildAdmin(world) {
     }
   }
 
+  // Tall brick fins frame the recessed windows and the glass ribbon.
+  for (const fx of [-13, -9, -5, 5, 9, 13]) {
+    addBox(g, 0.72, s.h - 0.7, 0.72, M.brick, fx, s.h / 2 + 0.45, halfD + 0.2, { tile: 2.2 });
+  }
+  for (const fx of [-13.1, -10.8, 10.8, 13.1]) {
+    addBox(g, 0.62, 1.9, 0.12, M.windowDim, fx, 1.75, halfD + 0.12, { cast: false, receive: false });
+  }
+
+  // Cantilevered glass band wraps the upper story on all four sides.
+  const glassY = s.h - 1.9;
+  const glassHeight = 2.35;
+  const glassFrontZ = halfD + 0.52;
+  addBox(g, s.w + 1.4, glassHeight, 0.24, M.glassBlue, 0, glassY, glassFrontZ, { cast: false, receive: false });
+  addBox(g, s.w + 1.4, glassHeight, 0.24, M.glassBlue, 0, glassY, -glassFrontZ, { cast: false, receive: false });
+  for (const sx of [-1, 1]) {
+    addBox(g, 0.24, glassHeight, s.d + 1.4, M.glassBlue, sx * (halfW + 0.52), glassY, 0, {
+      cast: false,
+      receive: false,
+    });
+  }
+  addBox(g, s.w + 2.2, 0.32, s.d + 2.2, M.concrete, 0, s.h + 0.76, 0, { tile: 3 });
+
+  // Cream jaali crown parapet, with open grid cells along every roof edge.
+  const crownY = s.h + 1.64;
+  const crownZ = halfD + 0.24;
+  for (const side of [-1, 1]) {
+    addBox(g, s.w + 1.4, 0.12, 0.14, M.plaster, 0, crownY - 0.65, side * crownZ);
+    addBox(g, s.w + 1.4, 0.12, 0.14, M.plaster, 0, crownY + 0.65, side * crownZ);
+    for (let x = -halfW - 0.5; x <= halfW + 0.5; x += 1.35) {
+      addBox(g, 0.12, 1.3, 0.14, M.plaster, x, crownY, side * crownZ);
+    }
+    for (let x = -halfW; x < halfW; x += 2.7) {
+      addBox(g, 1.9, 0.1, 0.14, M.plaster, x + 1.35, crownY, side * crownZ, {
+        rotZ: Math.PI / 4,
+      });
+    }
+    addBox(g, 0.14, 0.12, s.d + 1.4, M.plaster, side * (halfW + 0.24), crownY - 0.65, 0);
+    addBox(g, 0.14, 0.12, s.d + 1.4, M.plaster, side * (halfW + 0.24), crownY + 0.65, 0);
+    for (let z = -halfD - 0.5; z <= halfD + 0.5; z += 1.35) {
+      addBox(g, 0.14, 1.3, 0.12, M.plaster, side * (halfW + 0.24), crownY, z);
+    }
+  }
+
   const sign = makeSignMesh({
     text: 'MAIN BUILDING · ADMIN',
     sub: 'ADMINISTRATION · CENTRAL LIBRARY · EXAM CELL',
@@ -389,24 +490,132 @@ function buildRangManch(world) {
   const g = new THREE.Group();
   g.position.set(s.x, 0, s.z);
   world.scene.add(g);
+  const frontZ = s.d / 2;
+  const wingHalfW = s.w / 2;
 
-  addBox(g, s.w, 0.55, s.d, M.concreteDark, 0, 0.28, 0, { tile: 2.4 });
-  addBox(g, s.w - 2, 1.1, 3.2, M.maroon, 0, 1.1, -0.5, { tile: 2 });
-  addBox(g, s.w + 2, 0.28, 2.4, M.concrete, 0, 1.78, -0.35, { tile: 2.4 });
-  for (const x of [-s.w / 2 + 1, s.w / 2 - 1]) {
-    addBox(g, 0.5, 3.4, 0.5, M.brick, x, 1.7, -0.4, { tile: 1.8 });
+  addBox(g, s.w + 1, 0.6, s.d + 0.6, M.concreteDark, 0, 0.3, 0, { tile: 2.4 });
+  const body = addBox(g, s.w, 7.2, s.d, M.brick, 0, 4.2, 0, { tile: 2.3 });
+  markOccluder(world, body);
+  addBox(g, s.w + 1.8, 0.32, s.d + 1.6, M.concrete, 0, 7.82, 0, { tile: 2.8 });
+
+  // Deep, dark-framed double-height lobby glazing behind the entrance pillars.
+  addBox(g, 18, 5.8, 0.16, M.glassBlue, 0, 3.65, frontZ + 0.12, { cast: false, receive: false });
+  for (const x of [-8, -4, 0, 4, 8]) {
+    addBox(g, 0.13, 5.8, 0.22, M.metalDark, x, 3.65, frontZ + 0.2, { cast: false });
   }
+  for (const y of [0.8, 3.3, 6.5]) {
+    addBox(g, 18, 0.14, 0.22, M.metalDark, 0, y, frontZ + 0.2, { cast: false });
+  }
+
+  // Red-brick piers and angled concrete brackets carry the three entrance bays.
+  const pillarXs = [-12, -4, 4, 12];
+  for (const x of pillarXs) {
+    addBox(g, 1.35, 7.1, 1.15, M.brick, x, 3.85, frontZ + 0.9, { tile: 2 });
+    for (const side of [-1, 1]) {
+      addBox(g, 1.8, 0.32, 1.35, M.concrete, x + side * 0.8, 7.25, frontZ + 0.9, {
+        rotZ: side * -0.38,
+      });
+    }
+  }
+
+  // Three broad folded-plate gables form the projecting central canopy.
+  const gableShape = new THREE.Shape();
+  gableShape.moveTo(-4.15, 0);
+  gableShape.lineTo(4.15, 0);
+  gableShape.lineTo(0, 1.45);
+  gableShape.closePath();
+  const gableFace = new THREE.ShapeGeometry(gableShape);
+  for (const centerX of [-8, 0, 8]) {
+    addBox(g, 4.7, 0.34, 9.5, M.concrete, centerX - 2.05, 7.78, frontZ + 1.55, {
+      rotZ: 0.34,
+      cast: true,
+    });
+    addBox(g, 4.7, 0.34, 9.5, M.concrete, centerX + 2.05, 7.78, frontZ + 1.55, {
+      rotZ: -0.34,
+      cast: true,
+    });
+    const face = new THREE.Mesh(gableFace, M.concrete);
+    face.position.set(centerX, 6.95, frontZ + 6.2);
+    g.add(face);
+  }
+
+  // Open concrete pergolas continue the eaves on both flanks.
+  for (const side of [-1, 1]) {
+    const wingCenter = side * (12 + (wingHalfW - 12) / 2);
+    addBox(g, wingHalfW - 12, 0.28, 0.35, M.concrete, wingCenter, 7.15, frontZ + 1.5);
+    for (let x = 13; x <= wingHalfW - 0.4; x += 0.9) {
+      addBox(g, 0.18, 0.18, 6.2, M.concrete, side * x, 7.2, frontZ + 1.4);
+    }
+    addBox(g, 0.9, 6.8, 0.9, M.brick, side * (wingHalfW - 1), 3.7, frontZ + 0.6, { tile: 2 });
+
+    // Upper pointed-arch windows and dark rectangular ground-floor glazing.
+    for (const x of [side * 15, side * 18]) {
+      addBox(g, 1.7, 1.6, 0.14, M.windowDim, x, 1.75, frontZ + 0.1, { cast: false });
+      addBox(g, 1.7, 2.0, 0.14, M.windowDim, x, 4.55, frontZ + 0.1, { cast: false });
+      const archShape = new THREE.Shape();
+      archShape.moveTo(-0.85, 0);
+      archShape.lineTo(0.85, 0);
+      archShape.lineTo(0, 0.8);
+      archShape.closePath();
+      const arch = new THREE.Mesh(new THREE.ShapeGeometry(archShape), M.windowDim);
+      arch.position.set(x, 5.55, frontZ + 0.18);
+      g.add(arch);
+    }
+  }
+
   const sign = makeSignMesh({
     text: 'RANG MANCH',
     bg: '#241712',
     color: '#f6e7c8',
     border: '#d9a441',
-    width: Math.min(10, s.w - 2),
-    height: 0.85,
+    width: 9,
+    height: 0.72,
     radius: 6,
   });
-  sign.position.set(0, 3.1, 1.3);
+  sign.position.set(0, 6.45, frontZ + 0.28);
   g.add(sign);
+
+  // Six wide terracotta steps, side hedges, and accessible ramps lead to the lobby.
+  const stepCount = 6;
+  const stepDepth = 0.9;
+  const stepWidth = 52;
+  const stepHeight = 0.14;
+  const terracotta = flatMat(0xa34b39, 0.88);
+  for (let i = 0; i < stepCount; i++) {
+    const height = (i + 1) * stepHeight;
+    const z = frontZ + (stepCount - i - 0.5) * stepDepth;
+    addBox(g, stepWidth, height, stepDepth, terracotta, 0, height / 2, z, { tile: 2.2 });
+  }
+  addBox(g, stepWidth, 0.16, 1.0, M.concrete, 0, stepCount * stepHeight, frontZ + 0.35, { tile: 2.4 });
+
+  const hedgeMat = flatMat(0x356b38, 0.9);
+  for (const side of [-1, 1]) {
+    addBox(g, 0.72, 0.5, stepCount * stepDepth, hedgeMat, side * (stepWidth / 2 + 0.8), 0.25, frontZ + (stepCount * stepDepth) / 2, { tile: 1.4 });
+    addBox(g, 0.16, 0.2, stepCount * stepDepth, M.concrete, side * (stepWidth / 2 + 1.25), 0.1, frontZ + (stepCount * stepDepth) / 2);
+    addBox(
+      g,
+      4.0,
+      0.16,
+      stepCount * stepDepth,
+      M.concrete,
+      side * (stepWidth / 2 + 3.2),
+      stepCount * stepHeight / 2,
+      frontZ + (stepCount * stepDepth) / 2,
+      { rotX: 0.14, cast: false }
+    );
+    addBox(g, 0.3, 0.25, 1.0, hedgeMat, side * (stepWidth / 2 + 0.8), 0.12, frontZ + 0.3);
+  }
+  for (const x of [-22, 22]) {
+    addBox(g, 2.4, 0.52, 0.8, M.concreteDark, x, 1.1, frontZ + 0.55, { tile: 1.6 });
+    addBox(g, 2.2, 0.12, 0.65, hedgeMat, x, 1.39, frontZ + 0.55, { cast: false });
+    for (const offset of [-0.65, 0, 0.65]) {
+      const flower = new THREE.Mesh(new THREE.SphereGeometry(0.16, 8, 6), flatMat(0xe34775, 0.75));
+      flower.position.set(x + offset, 1.66, frontZ + 0.55);
+      flower.castShadow = true;
+      g.add(flower);
+    }
+  }
+
   boxCollider(world, s.x, s.z, s.w, s.d, { tag: 'rang-manch' });
 }
 
@@ -455,11 +664,20 @@ function buildMainGate(world) {
   const beam = addBox(g, opening + 3.2, 1.9, 2.2, M.brick, 0, 6.15, 0, { tile: 2.2 });
   markOccluder(world, beam);
   addBox(g, opening + 4.0, 0.28, 2.7, M.concrete, 0, 7.22, 0, { tile: 2.6 });
-  // "IN" boards both sides
+  // Traffic entering from the left uses the IN lane; the right lane is OUT.
   addDoubleSign(
     g,
-    { text: 'IN', bg: '#f2ebdc', color: '#7c2f1f', border: '#7c2f1f', width: 4.2, height: 1.5, radius: 4 },
+    { text: 'IN', bg: '#f2ebdc', color: '#7c2f1f', border: '#7c2f1f', width: 3.4, height: 1.5, radius: 4 },
+    -4.1,
+    6.2,
+    1.16,
     0,
+    -1.16
+  );
+  addDoubleSign(
+    g,
+    { text: 'OUT', bg: '#f2ebdc', color: '#7c2f1f', border: '#7c2f1f', width: 3.4, height: 1.5, radius: 4 },
+    4.1,
     6.2,
     1.16,
     0,
@@ -488,15 +706,15 @@ function buildMainGate(world) {
     const px = s * 4.1;
     panel.position.set(px, 0, -0.3);
     g.add(panel);
-    addBox(panel, 4.3, 0.12, 0.12, M.green, 0, 2.5, 0);
-    addBox(panel, 4.3, 0.12, 0.12, M.green, 0, 0.35, 0);
-    addBox(panel, 4.3, 0.1, 0.1, M.green, 0, 1.45, 0);
+    addBox(panel, 6.2, 0.12, 0.12, M.green, 0, 2.5, 0);
+    addBox(panel, 6.2, 0.12, 0.12, M.green, 0, 0.35, 0);
+    addBox(panel, 6.2, 0.1, 0.1, M.green, 0, 1.45, 0);
     for (let i = -6; i <= 6; i++) {
       addBox(panel, 0.07, 2.25, 0.07, M.green, i * 0.33, 1.4, 0, { cast: false });
     }
-    addBox(panel, 0.16, 2.6, 0.16, M.greenDark, -2.15, 1.35, 0);
-    addBox(panel, 0.16, 2.6, 0.16, M.greenDark, 2.15, 1.35, 0);
-    boxCollider(world, gate.x + px, gate.z - 0.3, 4.3, 0.4, { tag: 'sliding-gate' });
+    addBox(panel, 0.16, 2.6, 0.16, M.greenDark, -3.1, 1.35, 0);
+    addBox(panel, 0.16, 2.6, 0.16, M.greenDark, 3.1, 1.35, 0);
+    boxCollider(world, gate.x + px, gate.z - 0.3, 6.2, 0.4, { tag: 'sliding-gate' });
     markOccluder(world, panel, false);
   }
 
@@ -545,15 +763,43 @@ function buildMainGate(world) {
   return g;
 }
 
+function addCoveredCorridor(world, start, end, width = 3.2) {
+  const dx = end[0] - start[0];
+  const dz = end[1] - start[1];
+  const length = Math.hypot(dx, dz);
+  const corridor = new THREE.Group();
+  corridor.position.set((start[0] + end[0]) / 2, 0, (start[1] + end[1]) / 2);
+  corridor.rotation.y = Math.atan2(dx, dz);
+  world.scene.add(corridor);
+
+  addBox(corridor, width, 0.1, length, M.sidewalk, 0, 0.05, 0, { tile: 2.4, cast: false });
+  addBox(corridor, width + 0.45, 0.2, length + 0.3, M.concrete, 0, 3.65, 0, { tile: 2.8 });
+  const postSpacing = 7;
+  for (let z = -length / 2; z <= length / 2; z += postSpacing) {
+    for (const side of [-1, 1]) {
+      addBox(corridor, 0.18, 3.55, 0.18, M.concrete, side * (width / 2 - 0.12), 1.82, z);
+    }
+  }
+}
+
 export function buildBuildings(world) {
   for (const h of LAYOUT.boysHostels) buildHostel(world, h, 'boys');
   for (const h of LAYOUT.girlsHostels) buildHostel(world, h, 'girls');
   buildAdmin(world);
-  buildAcademic(world, LAYOUT.se.psitTower, 'PSIT TOWER', 'PSIT TOWER');
+  buildAcademic(world, LAYOUT.se.psitTower, 'IIT BHAUTI TOWER', 'IIT BHAUTI TOWER');
   buildTownHall(world);
   for (const block of LAYOUT.se.academicBlocks) {
     buildAcademic(world, block, block.name, block.rearName || block.name);
   }
   buildRangManch(world);
   buildMainGate(world);
+
+  // Open-sided covered walk route between G, H, Admin, and J.
+  addCoveredCorridor(world, [-145, 30.5], [-130, 51]);
+  addCoveredCorridor(world, [-130, 51], [50, 51]);
+  addCoveredCorridor(world, [36, 29.5], [36, 51]);
+  addCoveredCorridor(world, [-43, 49.5], [-43, 51], 2.6);
+  addCoveredCorridor(world, [50, 51], [50, 53], 2.6);
+  addCoveredCorridor(world, [50, 53], [75, 53], 2.6);
+  addCoveredCorridor(world, [75, 30.5], [75, 53]);
 }
