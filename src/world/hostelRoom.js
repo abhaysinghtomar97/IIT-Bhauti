@@ -1,7 +1,8 @@
 import * as THREE from 'three';
 import { LAYOUT } from './layout.js';
 import { M, boxGeo, flatMat } from './materials.js';
-import { addCollider } from './helpers.js';
+import { addCollider, mulberry32 } from './helpers.js';
+import { createStudentAvatar } from '../entities/player.js';
 
 const ROOM_ROWS = [-8, -3.9, 0.2, 4.3];
 const ROOM_LETTERS = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H'];
@@ -17,6 +18,124 @@ const DOOR_WIDTH = 1.04;
 const WINDOW_WIDTH = 0.9;
 const INTERIOR_HEIGHT = 2.82;
 const ROOM_NEAR_DISTANCE = 8.5;
+const ROOM_NPC_NEAR_DISTANCE = 25;
+
+const STUDENT_APPEARANCE = {
+  skinTones: [0x8c5a3c, 0xa86d4d, 0xc98e6a, 0xe0aa80],
+  hairColors: [0x17120f, 0x302018, 0x4a3022],
+  boyTops: [0x2563eb, 0x2d6a4f, 0xc2413b, 0xe2a63b, 0x475569, 0x7c3aed],
+  girlTops: [0x9d4edd, 0xd64b77, 0x2563eb, 0x2d6a4f, 0xe2a63b, 0x0f766e],
+  bottoms: [0x20242a, 0x343b46, 0x29354a, 0x44413c],
+};
+
+const STUDENT_IDLE = {
+  phone: flatMat(0x171a20, 0.28, 0.18),
+};
+
+const STUDENT_GEO = {
+  phone: boxGeo(0.055, 0.105, 0.012, 1),
+};
+
+function hashSeed(value) {
+  let hash = 2166136261;
+  for (const char of String(value)) {
+    hash ^= char.charCodeAt(0);
+    hash = Math.imul(hash, 16777619);
+  }
+  return hash >>> 0;
+}
+
+function takeRandom(values, random) {
+  return values[Math.floor(random() * values.length)];
+}
+
+function poseSeated(rig, facingBed = false) {
+  const { parts } = rig;
+  parts.hipL.rotation.x = parts.hipR.rotation.x = -1.2;
+  parts.kneeL.rotation.x = parts.kneeR.rotation.x = 1.45;
+  parts.shoulderL.rotation.x = facingBed ? -0.15 : -0.32;
+  parts.shoulderR.rotation.x = facingBed ? -0.72 : -0.32;
+  parts.elbowL.rotation.x = facingBed ? -0.35 : -0.82;
+  parts.elbowR.rotation.x = facingBed ? -0.55 : -0.82;
+}
+
+function animateRoomStudent(student, dt) {
+  student.elapsed += dt;
+  const t = student.elapsed + student.phase;
+  const { parts } = student.rig;
+  if (student.activity === 'study') {
+    parts.body.position.y = student.baseY + Math.sin(t * 1.7) * 0.006;
+    parts.head.rotation.x = -0.1 + Math.sin(t * 1.2) * 0.035;
+    parts.shoulderL.rotation.x = -0.32 + Math.sin(t * 7) * 0.035;
+    parts.shoulderR.rotation.x = -0.32 - Math.sin(t * 7 + 0.4) * 0.035;
+  } else if (student.activity === 'bed') {
+    parts.body.position.y = student.baseY + Math.sin(t * 1.4) * 0.008;
+    parts.head.rotation.y = Math.sin(t * 0.65) * 0.12;
+    parts.shoulderR.rotation.x = -0.72 + Math.sin(t * 2.2) * 0.04;
+  } else {
+    parts.body.position.y = student.baseY + Math.sin(t * 1.8) * 0.01;
+    parts.body.rotation.x = Math.sin(t * 1.25) * 0.018;
+    parts.head.rotation.y = Math.sin(t * 0.7) * 0.2;
+  }
+}
+
+export function populateHostelRoom(roomGroup, roomIndex, wing) {
+  const isGirl = wing === 'girls';
+  const seed = hashSeed(`${wing}|${roomIndex}|${roomGroup.userData.seedKey || roomGroup.name}`);
+  const random = mulberry32(seed);
+  const gender = isGirl ? 'girl' : 'boy';
+  const hairStyles = isGirl ? ['bun', 'ponytail', 'shoulderLength'] : ['crop', 'messy', 'sidePart'];
+  const outfitStyles = isGirl ? ['hoodie', 'tee', 'kurti'] : ['hoodie', 'tee'];
+  const count = 2 + ((roomIndex + (seed & 1)) % 2);
+  const slots = [
+    { activity: 'study', position: [-2.22, -0.14, -0.72], yaw: Math.PI },
+    { activity: 'bed', position: [0.85, -0.08, 0.48], yaw: Math.PI / 2 },
+    { activity: 'stand', position: [0.08, 0, 0.15], yaw: Math.PI },
+    { activity: 'study', position: [2.18, -0.14, -0.72], yaw: Math.PI },
+    { activity: 'bed', position: [0.85, -0.08, 1.5], yaw: Math.PI / 2 },
+  ];
+  const students = [];
+
+  for (let index = 0; index < count; index++) {
+    const slot = slots[index];
+    const tops = isGirl ? STUDENT_APPEARANCE.girlTops : STUDENT_APPEARANCE.boyTops;
+    const rig = createStudentAvatar({
+      gender,
+      skinTone: takeRandom(STUDENT_APPEARANCE.skinTones, random),
+      hairColor: takeRandom(STUDENT_APPEARANCE.hairColors, random),
+      topColor: takeRandom(tops, random),
+      bottomColor: takeRandom(STUDENT_APPEARANCE.bottoms, random),
+      accentColor: isGirl ? 0xff7fb2 : 0x53a7ff,
+      hairStyle: takeRandom(hairStyles, random),
+      outfitStyle: takeRandom(outfitStyles, random),
+      backpack: false,
+      scale: 0.9,
+      castShadow: false,
+    });
+    rig.group.position.set(...slot.position);
+    rig.group.rotation.y = slot.yaw;
+    roomGroup.add(rig.group);
+
+    if (slot.activity === 'study') {
+      poseSeated(rig);
+    } else if (slot.activity === 'bed') {
+      poseSeated(rig, true);
+      const phone = new THREE.Mesh(STUDENT_GEO.phone, STUDENT_IDLE.phone);
+      phone.position.set(0, 0.015, 0.055);
+      rig.parts.handR.add(phone);
+    }
+
+    students.push({
+      rig,
+      activity: slot.activity,
+      baseY: rig.parts.body.position.y,
+      elapsed: random() * Math.PI * 2,
+      phase: random() * Math.PI * 2,
+    });
+  }
+  roomGroup.userData.students = students;
+  return students;
+}
 
 function hostelFloorY(floor) {
   const slabTopOffset = floor > 0 ? 0.16 : 0;
@@ -450,7 +569,7 @@ function addBalconyWall(group) {
 }
 
 export function createHostelRoom(roomNumber, isMirrored, context) {
-  const { world, hostel, floor, rowZ, side, letter, parent } = context;
+  const { world, hostel, floor, rowZ, side, letter, parent, roomIndex } = context;
   const floorY = hostelFloorY(floor);
   const mirrorX = isMirrored ? -1 : 1;
   const centerX = side * ROOM_CENTER_OFFSET;
@@ -487,6 +606,8 @@ export function createHostelRoom(roomNumber, isMirrored, context) {
     },
     fan: null,
     light: null,
+    npcGroup: null,
+    students: [],
     active: false,
   };
 
@@ -501,6 +622,15 @@ export function createHostelRoom(roomNumber, isMirrored, context) {
   addRoomEntryWall(group, room, RM.roomWall);
   addRoomFurniture(group, room);
   addFan(group, room);
+
+  room.npcGroup = new THREE.Group();
+  room.npcGroup.name = `${group.name}-students`;
+  room.npcGroup.userData.seedKey = `${hostel.data.key}|${roomNumber}`;
+  room.npcGroup.position.set(centerX, floorY, rowZ);
+  room.npcGroup.scale.x = mirrorX;
+  room.npcGroup.visible = false;
+  hostel.group.add(room.npcGroup);
+  room.students = populateHostelRoom(room.npcGroup, roomIndex, hostel.wing);
 
   const ceilingTube = sharedBox(group, 1.7, 0.045, 0.11, M.lampGlow, -0.3, 2.73, 0.25, { cast: false });
   ceilingTube.name = 'room-led-tube';
@@ -679,6 +809,7 @@ function buildHostelInterior(world, hostel) {
           rowZ: ROOM_ROWS[row],
           side,
           letter,
+          roomIndex: floor * ROOM_ROWS.length * 2 + row * 2 + (side < 0 ? 0 : 1),
           parent: floorGroup,
         });
       }
@@ -729,15 +860,23 @@ export function updateDoors(dt, world) {
     }
   }
   const nearSq = ROOM_NEAR_DISTANCE * ROOM_NEAR_DISTANCE;
+  const npcNearSq = ROOM_NPC_NEAR_DISTANCE * ROOM_NPC_NEAR_DISTANCE;
   for (const room of world.rooms) {
     const floorActive = room.hostel === activeHostel && room.floor === activeFloor;
     const dx = player ? player.pos.x - room.x : Infinity;
     const dz = player ? player.pos.z - room.z : Infinity;
+    const dy = player ? player.pos.y - room.floorY : Infinity;
     const nearby = dx * dx + dz * dz < nearSq || room.door.open;
     room.active = floorActive && nearby;
     room.group.visible = room.active;
     if (room.light) room.light.visible = room.active;
     if (room.active && room.fan) room.fan.rotation.y += dt * 1.5;
+
+    const npcNearby = !!player && dx * dx + dy * dy + dz * dz < npcNearSq;
+    room.npcGroup.visible = npcNearby;
+    if (npcNearby) {
+      for (const student of room.students) animateRoomStudent(student, dt);
+    }
   }
 }
 
