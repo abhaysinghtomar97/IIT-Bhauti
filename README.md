@@ -61,10 +61,13 @@ Click the game view to capture the mouse; click again if focus is lost.
   - **7:00 PM chokepoint (center):** **Cafe 2004** (long low red-brick building, black "cafe 2004" boards, potted plants) + **Nescafé** (red-branded counter kiosk); guards lock this stretch.
   - Girls' wing (NE): `GIRLS HOSTEL A → B → C → D → E` + **CHE CANTEEN**.
   - **Enterable Room 204** annex on the front of **Boys' Hostel B** and **Girls' Hostel B** (door opens with `E`, interior matches photo: two maroon-mattress beds, study table, black chair, blue steel almirah with mirror, ceiling fan, tube light, green door, bottle, window with bars).
-- **SE side (across Hostel Rd):**
-  - `ACADEMIC / G BLOCK`, `ADMIN & LIBRARY` (portico columns + steps), `AUDITORIUM`,
-  - **UNDER CONSTRUCTION ZONE** flank (dust, sand mounds, half-built brick walls, rebar, site shed) — stealth cover route,
-  - **MAIN GATE** at south boundary: red-brick "IN" arch, glass guard cabin, green sliding gate, yellow/red `IIT BHAUTI` barricades, boundary wall.
+- **SE academic courtyard (across Hostel Rd):**
+  - The map-based block plan includes **G / AA**, **H / R**, **J**, **A–F**, **K–N**, **P–Q**, and **R–S**: outer lettered rows, diagonal inner blocks, and the central lawn.
+  - **PSIT Tower**, the enlarged **Main Building (Admin)**, and **Town Hall** occupy the rear/center axis; **Rang Manch** fronts the lawn.
+  - The approach road remains clear on its own axis; academic buildings are positioned outside the road and sidewalk corridor.
+  - Two large landscaped grounds sit on either side of the main approach near the south boundary.
+  - **UNDER CONSTRUCTION ZONE** is back on the hostel side between Urban Vada Pav and Boys' Hostel C (dust, sand mounds, cover walls, rebar, and site shed).
+  - **MAIN GATE** at the south boundary: red-brick "IN" arch, glass guard cabin, green sliding gate, yellow/red `IIT BHAUTI` barricades, boundary wall.
 - **Sky:** `sky/golden.webp` at 6:52 PM → fades to a starry night panorama at 7:00 PM.
 
 ---
@@ -130,21 +133,28 @@ IIT Bhauti/
 - [x] PBR material library using `asphalt/brick/concrete/grass/plaster/wood/stone/dust/cobble/bark` color + normal maps with world-scale UV tiling (`materials.js`).
 - [x] Canvas signage system: brand boards, wall lettering, name tags, chat bubbles, heart sprite, court textures (`signage.js`).
 - [x] Web Audio engine: synthesized pea-whistle double-blast, footsteps, door, success, busted, ambient day + night crickets (`audio.js`).
-- [x] Sky pipeline: `golden.webp` day/dusk sky cylinder + generated starry night dome, crossfade handles (`campus.js`).
+- [x] Sky pipeline: camera-centered equirectangular golden/day sphere + generated starry night sphere, with crossfade handles (`campus.js`).
 - [x] Campus world: Hostel Rd, approach road, markings, sidewalks/curbs, walkways, plazas, badminton + basketball courts, under-construction flank (sand mounds, half-built cover walls, rebar, site shed, cement bags), trees, bushes/hide spots, streetlights, boundary wall (`campus.js`).
-- [x] Buildings: 9 red-brick hostels (5 stories, fins, slab bands, recessed glowing windows, jaali panels, balconies, entrance porch, mounted names), Admin & Library with portico/columns, Academic/G Block with solar roof, Auditorium, Main Gate ("IN" arch, glass cabin, green sliding gate, barricades) (`buildings.js`).
+- [x] Buildings: 9 red-brick hostels (5 stories, fins, slab bands, recessed glowing windows, jaali panels, balconies, entrance porch, mounted names), Main Building (Admin) with portico, PSIT Tower, Town Hall, Rang Manch, and map-arranged lettered academic blocks (`buildings.js`).
+- [x] Main Gate ("IN" arch, glass cabin, green sliding gate, barricades) (`buildings.js`).
 - [x] Branded outlets: Cafe 2004, Nescafé, CHE Canteen, Urban Vada Pav, Amul, Samocha, Brio (`outlets.js`).
 - [x] Enterable Room 204 annexes on Boys' & Girls' Hostel B with full interior, animated hinged doors, ROOM 204 signage, interior lights/fan (`hostelRoom.js`).
 - [x] Articulated human rig + walk/sprint/crouch/idle animation + GTA pointer-lock camera with wall collision + movement collisions + footsteps (`player.js`).
+- [x] Guard patrol AI, curfew lockdown, flashlight cones, bush-aware safe-zone/detection meter, and BUSTED respawn flow (`guards.js`, `main.js`).
+- [x] Login/profile persistence, live clock/countdown, objective tracker, radar, stealth badges, prompts, toasts, chat, and mission overlays (`hud.js`, `main.js`).
+- [x] Socket.io multiplayer client with remote interpolation, name tags, chat bubbles, Pair Up, and live heart beacon (`net.js`).
+- [x] Express + Socket.io backend with 20 Hz snapshots, join/leave/chat relay, pair matching, health endpoint, and `dist/` serving (`server.js`).
+- [x] Frontend boot, lighting rig, day/night transition, curfew event, game loop, pointer-lock input, mission logic, and radar feed (`main.js`).
+- [x] Production frontend build verified with `npm run build`; frontend and multiplayer HTTP endpoints verified locally.
+- [x] Mission target Room 204 interior bounds fixed so crossing the doorway reliably completes the room objective.
+- [x] Added deployment manifests: `vercel.json` for the Vite frontend and `render.yaml` for the Socket.io backend.
+- [x] Fixed the golden-hour sky: copied `golden.webp` into `public/sky/`, replaced the visible cylinder edges with a camera-centered panorama sphere, and enabled depth testing so campus geometry renders in front.
+- [x] Rebuilt the SE academic courtyard from the attached map: PSIT Tower, Main Building (Admin), Town Hall, central lawn, Rang Manch, and labeled A–S block arrangement including G/AA and H/R opposite-side labels.
+- [x] Kept all academic building footprints and entrance canopies clear of the approach road and sidewalks; added two landscaped grounds beside the gate approach.
+- [x] CHE Canteen repositioned in front of Girls' Hostel E; construction zone moved between Urban Vada Pav and Boys' Hostel C.
 
 ### In Progress / Remaining ⏳
-- [ ] `src/entities/guards.js` — patrol AI, 7:00 PM whistle + lockdown positions, flashlight cones (SpotLight + additive cone mesh), safe-zone/line-of-sight/bush-aware detection meter.
-- [ ] `src/hud.js` — login wiring, live clock/countdown, mission tracker, radar canvas, stealth badges, prompt, toasts, chat log/input, busted + mission-complete overlays.
-- [ ] `src/net.js` — Socket.io client with single-player fallback, remote avatar interpolation, name tags, chat bubbles, Pair Up + heart beacon.
-- [ ] `server.js` — Express + Socket.io 20 Hz broadcast, join/leave, chat relay, pair matching, serve `dist/` for Render deploy.
-- [ ] `src/main.js` — boot/load screens, renderer + lighting rig, day/night transition, curfew event, game loop wiring, key/pointer-lock input, mission + busted logic, radar feed.
-- [ ] `npm install`, `npm run build`, run dev + server, verify out-of-the-box.
-- [ ] Optional polish: `people/` + `things/` custom binary packs are not yet decoded (sky + textures + photos are integrated); swap procedural rigs/props for them if a loader is available. Deployment configs for Vercel/Render.
+- [ ] Optional polish: `people/` + `things/` custom binary packs are not yet decoded (sky + textures + photos are integrated); swap procedural rigs/props for them if a loader is available.
 
 ### Not Yet Integrated (documented)
 - `people/` (Rocketbox-derived custom binary: `people.json`, `mesh.bin`, `anim.bin`) — custom format; game uses a fully articulated procedural human rig instead so it runs with zero extra dependencies.

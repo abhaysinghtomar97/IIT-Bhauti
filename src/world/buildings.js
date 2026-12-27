@@ -214,10 +214,10 @@ function addWindowGrid(g, world, opts) {
   }
 }
 
-function buildAcademic(world) {
-  const s = LAYOUT.se.academic;
+function buildAcademic(world, s, innerLabel = 'G BLOCK', rearLabel = 'AA BLOCK') {
   const g = new THREE.Group();
   g.position.set(s.x, 0, s.z);
+  g.rotation.y = s.rotY || 0;
   world.scene.add(g);
   const halfW = s.w / 2;
   const halfD = s.d / 2;
@@ -225,7 +225,9 @@ function buildAcademic(world) {
   addBox(g, s.w + 1, 0.8, s.d + 1, M.concreteDark, 0, 0.4, 0, { tile: 2.6 });
   const body = addBox(g, s.w, s.h, s.d, M.brick, 0, s.h / 2 + 0.4, 0, { tile: 2.4 });
   markOccluder(world, body);
-  boxCollider(world, s.x, s.z, s.w, s.d, { tag: 'academic' });
+  const c = Math.abs(Math.cos(g.rotation.y));
+  const sn = Math.abs(Math.sin(g.rotation.y));
+  boxCollider(world, s.x, s.z, s.w * c + s.d * sn, s.d * c + s.w * sn, { tag: 'academic' });
 
   const floorH = s.h / s.stories;
   for (let f = 1; f < s.stories; f++) {
@@ -267,27 +269,30 @@ function buildAcademic(world) {
 
   // mounted board
   const sign = makeSignMesh({
-    text: 'ACADEMIC / G BLOCK',
+    text: innerLabel,
     sub: 'LECTURE HALLS · LABS · SEMINAR ROOMS',
     bg: '#1a2430',
     color: '#f7eedb',
     border: '#d9a441',
-    width: 17,
+    width: Math.min(17, s.w - 2),
     height: 1.9,
     radius: 8,
   });
   sign.position.set(0, s.h - 1.6, halfD + 0.72);
   g.add(sign);
-  const wallText = makeWallText('PSIT', { width: 5, height: 1.5, color: '#f3e6d0' });
-  wallText.position.set(0, s.h + 2.2, halfD - 0.5);
-  g.add(wallText);
-  // rooftop lettering frame
-  addBox(g, 6.2, 1.9, 0.25, M.cream, 0, s.h + 2.1, halfD - 0.8, { cast: true });
-  g.remove(wallText);
-  const roofText = makeWallText('PSIT', { width: 5.4, height: 1.5, color: '#7a2a1c' });
-  roofText.position.set(0, s.h + 2.1, halfD - 0.65);
-  g.add(roofText);
-
+  const rearSign = makeSignMesh({
+    text: rearLabel,
+    sub: 'ACADEMIC BUILDING',
+    bg: '#1a2430',
+    color: '#f7eedb',
+    border: '#d9a441',
+    width: Math.min(17, s.w - 2),
+    height: 1.9,
+    radius: 8,
+  });
+  rearSign.position.set(0, s.h - 1.6, -halfD - 0.72);
+  rearSign.rotation.y = Math.PI;
+  g.add(rearSign);
   return g;
 }
 
@@ -361,12 +366,12 @@ function buildAdmin(world) {
   }
 
   const sign = makeSignMesh({
-    text: 'ADMIN & LIBRARY',
+    text: 'MAIN BUILDING · ADMIN',
     sub: 'ADMINISTRATION · CENTRAL LIBRARY · EXAM CELL',
     bg: '#20160f',
     color: '#f8ecd4',
     border: '#d9a441',
-    width: 17,
+    width: Math.min(26, s.w - 2),
     height: 1.9,
     radius: 8,
   });
@@ -379,56 +384,54 @@ function buildAdmin(world) {
   return g;
 }
 
-function buildAuditorium(world) {
-  const s = LAYOUT.se.auditorium;
+function buildRangManch(world) {
+  const s = LAYOUT.se.rangManch;
   const g = new THREE.Group();
   g.position.set(s.x, 0, s.z);
   world.scene.add(g);
-  const halfW = s.w / 2;
-  const halfD = s.d / 2;
 
-  addBox(g, s.w + 1.4, 0.9, s.d + 1.4, M.concreteDark, 0, 0.45, 0, { tile: 2.8 });
-  const body = addBox(g, s.w, s.h, s.d, M.brick, 0, s.h / 2 + 0.45, 0, { tile: 2.4 });
-  markOccluder(world, body);
-  boxCollider(world, s.x, s.z, s.w, s.d, { tag: 'auditorium' });
-
-  addBox(g, s.w + 2.4, 0.6, s.d + 2.4, M.concrete, 0, s.h + 0.8, 0, { tile: 3.2 });
-  addBox(g, s.w + 2.8, 0.24, s.d + 2.8, M.roof, 0, s.h + 1.22, 0);
-
-  // tall dramatic fins
-  for (let i = 0; i < 11; i++) {
-    const fx = -halfW + 1.6 + (i * (s.w - 3.2)) / 10;
-    const fh = s.h - 1.0 + (i % 2 === 0 ? 1.2 : 0);
-    addBox(g, 0.95, fh, 0.9, M.brick, fx, 0.45 + fh / 2, halfD + 0.35, { tile: 2.2 });
+  addBox(g, s.w, 0.55, s.d, M.concreteDark, 0, 0.28, 0, { tile: 2.4 });
+  addBox(g, s.w - 2, 1.1, 3.2, M.maroon, 0, 1.1, -0.5, { tile: 2 });
+  addBox(g, s.w + 2, 0.28, 2.4, M.concrete, 0, 1.78, -0.35, { tile: 2.4 });
+  for (const x of [-s.w / 2 + 1, s.w / 2 - 1]) {
+    addBox(g, 0.5, 3.4, 0.5, M.brick, x, 1.7, -0.4, { tile: 1.8 });
   }
-  // warm tall lobby glazing
-  addBox(g, 10, 6.2, 0.16, M.windowGlow, 0, 3.5, halfD + 0.08, { cast: false, receive: false });
-  for (const gx of [-3.2, 0, 3.2]) {
-    addBox(g, 0.22, 6.2, 0.22, M.metalDark, gx, 3.5, halfD + 0.16, { cast: false });
-  }
-  // cantilevered canopy
-  addBox(g, 16, 0.42, 5.2, M.concrete, 0, 7.4, halfD + 2.3, { tile: 3 });
-  addBox(g, 16.6, 0.2, 5.6, M.metalDark, 0, 7.66, halfD + 2.3);
-  for (const cx of [-6.6, 6.6]) {
-    addBox(g, 0.55, 7.2, 0.55, M.concrete, cx, 3.6, halfD + 4.4);
-    boxCollider(world, s.x + cx, s.z + halfD + 4.4, 0.55, 0.55, { tag: 'column' });
-  }
-  addBox(g, 14, 0.16, 7, M.concrete, 0, 0.14, halfD + 2.8, { tile: 2.6, cast: false });
-
   const sign = makeSignMesh({
-    text: 'AUDITORIUM',
-    sub: 'SEMINAR HALL · CULTURAL CENTRE',
-    bg: '#131a22',
-    color: '#f8ecd4',
+    text: 'RANG MANCH',
+    bg: '#241712',
+    color: '#f6e7c8',
     border: '#d9a441',
-    width: 15,
-    height: 1.8,
-    radius: 8,
+    width: Math.min(10, s.w - 2),
+    height: 0.85,
+    radius: 6,
   });
-  sign.position.set(0, s.h - 1.9, halfD + 1.0);
+  sign.position.set(0, 3.1, 1.3);
   g.add(sign);
+  boxCollider(world, s.x, s.z, s.w, s.d, { tag: 'rang-manch' });
+}
 
-  return g;
+function buildTownHall(world) {
+  const s = LAYOUT.se.townHall;
+  const g = new THREE.Group();
+  g.position.set(s.x, 0, s.z);
+  world.scene.add(g);
+  addBox(g, s.w + 1, 0.6, s.d + 1, M.concreteDark, 0, 0.3, 0, { tile: 2 });
+  const body = addBox(g, s.w, s.h, s.d, M.brick, 0, s.h / 2 + 0.3, 0, { tile: 2 });
+  markOccluder(world, body);
+  addBox(g, s.w + 1.2, 0.45, s.d + 1.2, M.concrete, 0, s.h + 0.55, 0, { tile: 2.5 });
+  const sign = makeSignMesh({
+    text: 'TOWN HALL',
+    sub: 'CAMPUS ASSEMBLY · EVENTS',
+    bg: '#241712',
+    color: '#f6e7c8',
+    border: '#d9a441',
+    width: 13,
+    height: 1.4,
+    radius: 6,
+  });
+  sign.position.set(0, s.h - 0.8, s.d / 2 + 0.12);
+  g.add(sign);
+  boxCollider(world, s.x, s.z, s.w, s.d, { tag: 'town-hall' });
 }
 
 function buildMainGate(world) {
@@ -546,7 +549,11 @@ export function buildBuildings(world) {
   for (const h of LAYOUT.boysHostels) buildHostel(world, h, 'boys');
   for (const h of LAYOUT.girlsHostels) buildHostel(world, h, 'girls');
   buildAdmin(world);
-  buildAcademic(world);
-  buildAuditorium(world);
+  buildAcademic(world, LAYOUT.se.psitTower, 'PSIT TOWER', 'PSIT TOWER');
+  buildTownHall(world);
+  for (const block of LAYOUT.se.academicBlocks) {
+    buildAcademic(world, block, block.name, block.rearName || block.name);
+  }
+  buildRangManch(world);
   buildMainGate(world);
 }

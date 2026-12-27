@@ -90,6 +90,9 @@ function onStart(profile) {
   state.nightFactor = 0;
   state.bustedCooldown = 0.5;
   state.targetRoom = targetRoomFor(profile.wing);
+  const targetWing = oppositeWing(profile.wing);
+  const targetDoor = world.rooms[targetWing];
+  if (targetDoor?.inside) state.targetRoom.inside = targetDoor.inside;
   guards.resetCurfew();
 
   hud.showGame(profile);
@@ -462,7 +465,7 @@ function updateGame(dt) {
     }
   }
   // dusk fades into night over ~7 real seconds after the 7:00 PM whistle
-  state.nightFactor = Math.max(0, Math.min(1, (state.gameMinutes - CURFEW_MINUTES) / 2.2));
+  // state.nightFactor = Math.max(0, Math.min(1, (state.gameMinutes - CURFEW_MINUTES) / 2.2));
 
   let guardResult = { alert: 0, spotted: false, safe: true, hidden: false, seenBy: null };
 
@@ -571,6 +574,7 @@ function followSky() {
   if (!world.sky) return;
   for (const m of [world.sky.golden, world.sky.day, world.sky.night]) {
     m.position.x = camera.position.x;
+    m.position.y = camera.position.y;
     m.position.z = camera.position.z;
   }
 }

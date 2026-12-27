@@ -135,14 +135,16 @@ function buildSky(world) {
   nightTex.colorSpace = THREE.SRGBColorSpace;
   nightTex.wrapS = THREE.RepeatWrapping;
 
-  const geo = new THREE.CylinderGeometry(520, 520, 500, 48, 1, true);
+  // A sphere keeps the horizon and zenith tied to the camera in every direction.
+  // It also avoids the visible top/bottom edges caused by an open sky cylinder.
+  const geo = new THREE.SphereGeometry(700, 64, 32);
   const mkMat = (map, opacity) =>
     new THREE.MeshBasicMaterial({
       map,
       side: THREE.BackSide,
       fog: false,
       depthWrite: false,
-      depthTest: false,
+      depthTest: true,
       transparent: true,
       opacity,
       toneMapped: false,
@@ -257,20 +259,22 @@ export function buildCampus(world) {
   addPath(world, -32, -10.4, -16.6, 3.0);
   addPath(world, -6, -10.4, -14.8, 2.6);
   addPath(world, 12, -10.4, -15.9, 2.6);
-  // south plazas / paths
-  addPath(world, 8, 10.4, 50, 4);
-  addPath(world, 56, 10.4, 42, 5);
-  addPath(world, 112, 10.4, 45, 4);
-
-  // Paved plazas in front of SE buildings
-  const plazas = [
-    [8, 52, 36, 12],
-    [56, 44, 48, 10],
-    [112, 46, 34, 8],
-  ];
-  for (const [x, z, w, d] of plazas) {
-    addBox(scene, w, 0.1, d, M.concrete, x, 0.05, z, { tile: 3.2, cast: false });
+  // Academic-courtyard paths, garden, and lawns flanking the gate approach.
+  const se = LAYOUT.se;
+  addPath(world, se.centralLawn.x, 60, 95, 4);
+  addBox(scene, se.centralLawn.w, 0.08, se.centralLawn.d, M.grass, se.centralLawn.x, 0.04, se.centralLawn.z, {
+    tile: 7,
+    cast: false,
+    receive: true,
+  });
+  for (const field of se.grounds) {
+    addBox(scene, field.w, 0.08, field.d, M.grass, field.x, 0.04, field.z, {
+      tile: 7,
+      cast: false,
+      receive: true,
+    });
   }
+  addBox(scene, 30, 0.1, 5, M.concrete, se.rangManch.x, 0.05, 92.5, { tile: 2.8, cast: false });
 
   // ---------------- Sports courts ----------------
   const courts = LAYOUT.courts;
@@ -332,6 +336,8 @@ export function buildCampus(world) {
   const ucD = uc.zMax - uc.zMin;
   const ucX = (uc.xMin + uc.xMax) / 2;
   const ucZ = (uc.zMin + uc.zMax) / 2;
+  const ucScale = 0.25;
+  const mapConstruction = (x, z) => [ucX + (x + 80) * ucScale, ucZ + (z - 52) * ucScale];
   addBox(scene, ucW, 0.09, ucD, M.dust, ucX, 0.045, ucZ, { tile: 6, cast: false });
 
   // construction sign facing Hostel Rd
@@ -346,14 +352,14 @@ export function buildCampus(world) {
     radius: 6,
   });
   const ucBoard = new THREE.Group();
-  ucBoard.position.set(-92, 0, 22.4);
+  ucBoard.position.set(ucX, 0, uc.zMin + 0.4);
   ucBoard.rotation.y = Math.PI;
   scene.add(ucBoard);
   addBox(ucBoard, 0.16, 3.2, 0.16, M.woodDark, -3.6, 1.6, 0);
   addBox(ucBoard, 0.16, 3.2, 0.16, M.woodDark, 3.6, 1.6, 0);
   ucSign.position.set(0, 2.9, 0.1);
   ucBoard.add(ucSign);
-  boxCollider(world, -92, 22.4, 8, 0.6, { tag: 'construction-sign' });
+  boxCollider(world, ucX, uc.zMin + 0.4, 8, 0.6, { tag: 'construction-sign' });
 
   // Half-built brick walls arranged as cover corridors
   const wallSpecs = [
@@ -375,7 +381,11 @@ export function buildCampus(world) {
     [-42, 38, 9, 0.45, 2.5],
     [-38, 66, 0.45, 8, 2.6],
   ];
-  for (const [x, z, w, d, h] of wallSpecs) {
+  for (const [sourceX, sourceZ, sourceW, sourceD, sourceH] of wallSpecs) {
+    const [x, z] = mapConstruction(sourceX, sourceZ);
+    const w = sourceW * ucScale;
+    const d = sourceD * ucScale;
+    const h = Math.max(1.7, sourceH * 0.72);
     const mesh = addBox(scene, w, h, d, M.brick, x, h / 2, z, { tile: 1.8, cast: true, receive: true });
     markOccluder(world, mesh);
     boxCollider(world, x, z, w, d, { tag: 'uc-wall' });
@@ -404,7 +414,10 @@ export function buildCampus(world) {
     [-64, 30, 5, 1.7],
     [-84, 30, 5.5, 1.9],
   ];
-  for (const [x, z, r, h] of mounds) {
+  for (const [sourceX, sourceZ, sourceR, sourceH] of mounds) {
+    const [x, z] = mapConstruction(sourceX, sourceZ);
+    const r = sourceR * ucScale;
+    const h = Math.max(0.65, sourceH * 0.4);
     const geo = new THREE.IcosahedronGeometry(r, 1);
     const mound = new THREE.Mesh(geo, M.dust);
     mound.scale.y = h / r;
@@ -423,12 +436,11 @@ export function buildCampus(world) {
     bag.receiveShadow = true;
   }
   // Site hut (small tin shed as cover)
-  const shedX = -68;
-  const shedZ = 44;
-  addBox(scene, 5, 2.8, 4, M.plaster, shedX, 1.4, shedZ, { cast: true });
-  addBox(scene, 5.6, 0.14, 4.6, M.metal, shedX, 2.9, shedZ, { cast: true, rotZ: 0.05 });
-  markOccluder(world, addBox(scene, 1.1, 2.05, 0.12, M.woodDark, shedX + 0.6, 1.02, shedZ + 2.02));
-  boxCollider(world, shedX, shedZ, 5, 4, { tag: 'shed' });
+  const [shedX, shedZ] = mapConstruction(-68, 44);
+  addBox(scene, 3.2, 2.3, 2.5, M.plaster, shedX, 1.15, shedZ, { cast: true });
+  addBox(scene, 3.6, 0.14, 2.9, M.metal, shedX, 2.4, shedZ, { cast: true, rotZ: 0.05 });
+  markOccluder(world, addBox(scene, 0.8, 1.7, 0.12, M.woodDark, shedX + 0.35, 0.85, shedZ + 1.27));
+  boxCollider(world, shedX, shedZ, 3.2, 2.5, { tag: 'shed' });
 
   // ---------------- Boundary wall along south edge + gate plaza ----------------
   const bz = LAYOUT.boundaryZ;
@@ -458,7 +470,7 @@ export function buildCampus(world) {
     const zNW = -11.4;
     makeStreetlight(world, px, zNW, 1, lightXs.has(px));
     if (i % 2 === 0) {
-      makeStreetlight(world, px + 10, 11.4, -1, lightXs.has(px + 10));
+      makeStreetlight(world, px + 10, 8.5, -1, lightXs.has(px + 10));
     }
   });
   // Approach road lights
@@ -487,18 +499,10 @@ export function buildCampus(world) {
   for (const x of backTrees) {
     makeTree(world, x, -58 - rng() * 6, 0.9 + rng() * 0.4, rng, Math.floor(rng() * 3));
   }
-  // SE roadside (avoid approach road x -27..-13 and construction sign)
-  const seTrees = [-168, -148, -131, -36, -33, 28, 28.5, 82, 132, 166, 172];
-  for (const x of seTrees) {
-    makeTree(world, x, 12.6 + rng() * 0.8, 0.85 + rng() * 0.35, rng, Math.floor(rng() * 3));
+  // Trees around the two entrance lawns, clear of the academic block footprints.
+  for (const [x, z] of [[-126, 120], [-80, 120], [-126, 136], [-80, 136], [18, 120], [74, 120], [18, 136], [74, 136]]) {
+    makeTree(world, x, z, 0.85 + rng() * 0.2, rng, Math.floor(rng() * 3));
   }
-  // Around plazas & admin
-  const plazaTrees = [
-    [-12, 40, 1.1], [28, 42, 1.0], [32, 62, 1.1], [-12, 74, 1.0], [29, 80, 1.0],
-    [82, 40, 1.1], [94, 44, 1.0], [130, 44, 1.1], [86, 82, 1.1], [30, 88, 1.0],
-    [-8, 88, 1.0], [136, 82, 1.1], [-140, 82, 1.1], [-132, 22, 0.9],
-  ];
-  for (const [x, z, s] of plazaTrees) makeTree(world, x, z, s, rng, Math.floor(rng() * 3));
 
   // ---------------- Bushes / hiding spots ----------------
   const bushSpots = [
@@ -510,16 +514,14 @@ export function buildCampus(world) {
     [37.5, -12.2, 0.95],
     [84, -12.3, 1.0],
     [104, -12.0, 1.0],
-    [-100, 12.0, 1.0],
-    [-72, 12.1, 1.05],
-    [-38, 12.0, 0.95],
-    [22, 12.2, 1.0],
-    [64, 12.0, 1.0],
-    [100, 12.0, 1.0],
-    [-130, 12.0, 1.0],
-    [-96, 22.8, 1.1],
-    [-47, 24.0, 1.0],
-    [-88, 36, 1.05],
+    [-126, 120, 0.8],
+    [-80, 120, 0.8],
+    [16, 120, 0.8],
+    [70, 120, 0.8],
+    [-126, 136, 0.8],
+    [-80, 136, 0.8],
+    [16, 136, 0.8],
+    [70, 136, 0.8],
     [-98, -24.5, 1.0],
     [70, -24.5, 1.0],
     [-134, -11.5, 1.0],
