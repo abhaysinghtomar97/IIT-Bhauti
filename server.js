@@ -16,13 +16,16 @@ const io = new Server(server, {
   cors: { origin: '*', methods: ['GET', 'POST'] },
 });
 
+
+
+
 app.get('/health', (req, res) => {
-  res.json({
-    ok: true,
-    players: players.size,
-    pairs: [...players.values()].filter((p) => p.partnerId).length / 2,
-    uptime: Math.round(process.uptime()),
-  });
+res.json({
+  ok: true,
+  livePlayers: players.size,
+  totalJoins,
+  uptime: Math.round(process.uptime()),
+});
 });
 
 if (fs.existsSync(DIST)) {
@@ -46,7 +49,7 @@ if (fs.existsSync(DIST)) {
 // ---------------------------------------------------------------------------
 /** @type {Map<string, any>} socket.id -> player */
 const players = new Map();
-
+let totalJoins = 0; 
 const clampNum = (v, fallback = 0) => {
   const n = Number(v);
   return Number.isFinite(n) ? n : fallback;
@@ -76,6 +79,7 @@ function breakPair(id) {
 
 io.on('connection', (socket) => {
   socket.on('join', (data) => {
+    totalJoins++;
     const d = data || {};
     const studentId = cleanId(d.studentId) || `Student-${socket.id.slice(0, 4)}`;
     const p = {
