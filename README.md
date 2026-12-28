@@ -139,7 +139,7 @@ IIT Bhauti/
 - [x] Student IDs receive stable hostel-room assignments; players can open room/hostel doors and use E at stair landings to move between floors.
 - [x] Added the five-stage curfew mission ladder, snack pickup, partner-room search, escape checkpoints, mission retries, timed transitions, sprint stamina, context hints, pause-menu Free Roam, and `/pair StudentID` chat command (`missions.js`, `main.js`, `hud.js`).
 - [x] Added a bottom-left Quick Controls guide with a clickable and keyboard hide/show toggle (`index.html`, `main.js`, `hud.js`, `style.css`).
-- [x] Simplified the home screen to title, Student ID, hostel wing, hoodie color, and Enter Campus; added mission/distance objective HUD, curfew status, stamina bar, and contextual E prompts.
+- [x] Simplified the home screen to title, a blank Student ID field, hostel wing, hoodie color, and Enter Campus; added mission/distance objective HUD, curfew status, stamina bar, and contextual E prompts.
 - [x] Replaced boxy characters with smooth, proportioned student avatars featuring distinct boy/girl silhouettes, varied hair and outfits, facial details, and shared cached geometry/materials. Player, guard, and remote multiplayer rigs use the same compatible articulated system, with walk/sprint/crouch/idle animation (`player.js`, `guards.js`, `net.js`).
 - [x] Guard patrol AI, curfew lockdown, flashlight cones, bush-aware safe-zone/detection meter, and BUSTED respawn flow (`guards.js`, `main.js`).
 - [x] Login/profile persistence, live clock/countdown, objective tracker, radar, stealth badges, prompts, toasts, chat, and mission overlays (`hud.js`, `main.js`).
