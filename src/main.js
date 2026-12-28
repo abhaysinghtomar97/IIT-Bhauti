@@ -19,14 +19,22 @@ inject();
 const START_MINUTES = 18 * 60 + 55;
 const CURFEW_MINUTES = 19 * 60; // 7:00 PM
 const SECONDS_PER_GAME_MINUTE = 3.2;
+const isTouchDevice = navigator.maxTouchPoints > 0 || window.matchMedia('(pointer: coarse)').matches;
+const portraitQuery = window.matchMedia('(orientation: portrait)');
 
 const canvas = document.getElementById('game-canvas');
-const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
-renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+const rotateOverlay = document.getElementById('rotate-overlay');
+const touchControls = document.getElementById('touch-controls');
+const movePad = document.getElementById('move-pad');
+const moveThumb = document.getElementById('move-thumb');
+touchControls.classList.toggle('hidden', !isTouchDevice);
+document.body.classList.toggle('touch-device', isTouchDevice);
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: !isTouchDevice, powerPreference: 'high-performance' });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, isTouchDevice ? 1.5 : 2));
 renderer.setSize(window.innerWidth, window.innerHeight);
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.08;
-renderer.shadowMap.enabled = true;
+renderer.shadowMap.enabled = !isTouchDevice;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 
@@ -61,11 +69,16 @@ const world = {
 
 const audio = new CampusAudio();
 const keys = {};
+let touchMovePointerId = null;
+let touchMoveOrigin = { x: 0, y: 0 };
+let touchLookPointerId = null;
+let touchLookPosition = { x: 0, y: 0 };
 
 const state = {
   started: false,
   paused: null, // null | 'busted' | 'transition' | 'menu'
   pointerLocked: false,
+  orientationBlocked: false,
   curfew: false,
   gameMinutes: START_MINUTES,
   nightFactor: 0,
@@ -84,6 +97,56 @@ let sun = null;
 let hemi = null;
 let ambient = null;
 
+function clearPressedKeys() {
+  for (const key of Object.keys(keys)) delete keys[key];
+  touchMovePointerId = null;
+  touchLookPointerId = null;
+  moveThumb.style.transform = 'translate(0px, 0px)';
+  const sprintButton = touchControls.querySelector('[data-touch-action="sprint"]');
+  if (sprintButton) sprintButton.classList.remove('pressed');
+}
+
+function syncOrientation() {
+  state.orientationBlocked = isTouchDevice && (portraitQuery.matches || window.innerHeight > window.innerWidth);
+  rotateOverlay.classList.toggle('hidden', !state.orientationBlocked);
+  if (state.orientationBlocked) {
+    clearPressedKeys();
+    if (hud) hud.setPrompt('');
+  }
+}
+
+syncOrientation();
+
+function syncTouchCrouchButton() {
+  const crouchButton = touchControls.querySelector('[data-touch-action="crouch"]');
+  if (!crouchButton || !player) return;
+  crouchButton.textContent = player.crouching ? 'STAND' : 'CROUCH';
+  crouchButton.setAttribute('aria-pressed', String(player.crouching));
+  crouchButton.classList.toggle('pressed', player.crouching);
+}
+
+function updateTouchMovement(event) {
+  const maxOffset = Math.max(0, (movePad.clientWidth - moveThumb.clientWidth) / 2);
+  let dx = event.clientX - touchMoveOrigin.x;
+  let dy = event.clientY - touchMoveOrigin.y;
+  const distance = Math.hypot(dx, dy);
+  if (distance > maxOffset) {
+    dx = (dx / distance) * maxOffset;
+    dy = (dy / distance) * maxOffset;
+  }
+  keys.touchRight = Math.abs(dx) < 4 ? 0 : dx / maxOffset;
+  keys.touchForward = Math.abs(dy) < 4 ? 0 : -dy / maxOffset;
+  moveThumb.style.transform = `translate(${dx}px, ${dy}px)`;
+}
+
+function clearTouchMovement(event) {
+  if (event && event.pointerId !== touchMovePointerId) return;
+  touchMovePointerId = null;
+  delete keys.touchRight;
+  delete keys.touchForward;
+  moveThumb.style.transform = 'translate(0px, 0px)';
+}
+
 // =====================================================================
 // HUD / menu callbacks
 // =====================================================================
@@ -100,6 +163,7 @@ function onStart(profile) {
   }
   player = new Player(world, profile);
   world.player = player;
+  syncTouchCrouchButton();
   state.started = true;
   state.paused = null;
   state.curfew = false;
@@ -121,7 +185,9 @@ function onStart(profile) {
   hud.setStamina(player.stamina);
   hud.setPairStatus('Not paired — enter a Student ID and press Pair');
   hud.updateObjective(missions.objective(player, state.gameMinutes, state.curfew));
-  hud.showHint('Use WASD to move, Mouse to look, and Shift to sprint.');
+  hud.showHint(isTouchDevice
+    ? 'Use the left pad to move, drag the right side to look, and tap the on-screen controls.'
+    : 'Use WASD to move, Mouse to look, and Shift to sprint.');
 
   net = new Net(world, {
     onStatus: (ok, warn) => {
@@ -153,7 +219,7 @@ function onStart(profile) {
   });
   net.connect(profile, player);
 
-  hud.setClickHint(true);
+  hud.setClickHint(!isTouchDevice);
   // request pointer lock right away (login button click is a user gesture)
   lockPointer();
 }
@@ -174,8 +240,8 @@ function onChatSubmit(text) {
 }
 
 function onChatClose() {
-  for (const k of Object.keys(keys)) delete keys[k];
-  hud.setClickHint(state.started && !state.pointerLocked && !state.paused);
+  clearPressedKeys();
+  hud.setClickHint(state.started && !isTouchDevice && !state.pointerLocked && !state.paused);
 }
 
 function onBustedBack() {
@@ -192,6 +258,7 @@ function onBustedBack() {
     guards.onCurfew();
   }
   player.respawn(retry.spawn.x, retry.spawn.z, retry.spawn.yaw, retry.spawn.y);
+  syncTouchCrouchButton();
   state.targetRoom = null;
   hud.updateObjective(missions.objective(player, state.gameMinutes, state.curfew));
   hud.setPrompt(null);
@@ -238,11 +305,55 @@ function formatTime(minutes) {
 }
 
 function lockPointer() {
+  if (isTouchDevice) return;
   try {
     const p = canvas.requestPointerLock();
     if (p && typeof p.catch === 'function') p.catch(() => {});
   } catch (e) {
     /* pointer lock may be unavailable */
+  }
+}
+
+function openChat() {
+  if (!state.started || state.paused || hud.chatOpen || state.orientationBlocked) return;
+  clearPressedKeys();
+  if (document.pointerLockElement === canvas) document.exitPointerLock();
+  hud.openChat();
+  hud.setClickHint(false);
+}
+
+function openPauseMenu() {
+  if (!state.started || state.paused || state.orientationBlocked) return;
+  state.paused = 'menu';
+  clearPressedKeys();
+  hud.showPause();
+  if (document.pointerLockElement === canvas) document.exitPointerLock();
+}
+
+function toggleCrouch() {
+  if (!player || state.paused || state.orientationBlocked || hud.chatOpen) return;
+  const on = player.toggleCrouch();
+  syncTouchCrouchButton();
+  hud.toast(on ? 'Crouching — detection range reduced' : 'Standing', '', 1300);
+}
+
+function interactWithWorld() {
+  if (!missions || !player || state.paused || state.orientationBlocked || hud.chatOpen) return;
+  const action = missions.interact(player, state.nearDoor, state.curfew);
+  if (action && action.completed) {
+    handleMissionEvent(action);
+  } else if (action && action.type === 'door') {
+    const door = action.door;
+    if (door.type === 'stairs') {
+      useStairs(player, door);
+      hud.toast(door.label, '', 1500);
+    } else {
+      const opened = toggleDoor(door);
+      audio.door();
+      hud.toast(`${opened ? 'Opened' : 'Closed'} ${door.label}`, '', 1500);
+    }
+  } else if (action && action.text) {
+    hud.toast(action.text, action.type === 'partner' ? 'good' : '', 2400);
   }
 }
 
@@ -386,6 +497,8 @@ function applyLighting(nfRaw) {
 // Camera / input
 // =====================================================================
 function bindInput() {
+  syncOrientation();
+
   window.addEventListener('keydown', (e) => {
     if (!state.started) return;
     const code = e.code;
@@ -397,25 +510,17 @@ function bindInput() {
       if (state.paused === 'menu') {
         onResume();
       } else if (!state.paused) {
-        state.paused = 'menu';
-        for (const k of Object.keys(keys)) delete keys[k];
-        hud.showPause();
-        if (document.pointerLockElement === canvas) document.exitPointerLock();
+        openPauseMenu();
       }
       return;
     }
 
     if (code === 'Enter') {
       e.preventDefault();
-      if (!state.paused && !hud.chatOpen) {
-        for (const k of Object.keys(keys)) delete keys[k];
-        if (document.pointerLockElement === canvas) document.exitPointerLock();
-        hud.openChat();
-        hud.setClickHint(false);
-      }
+      openChat();
       return;
     }
-    if (hud.chatOpen || state.paused) return;
+    if (hud.chatOpen || state.paused || state.orientationBlocked) return;
 
     if (code === 'KeyI') {
       hud.toggleInstructions();
@@ -423,27 +528,11 @@ function bindInput() {
     }
 
     if (code === 'KeyC' && !e.repeat) {
-      const on = player.toggleCrouch();
-      hud.toast(on ? 'Crouching — detection range reduced' : 'Standing', '', 1300);
+      toggleCrouch();
       return;
     }
     if (code === 'KeyE' && !e.repeat) {
-      const action = missions && missions.interact(player, state.nearDoor, state.curfew);
-      if (action && action.completed) {
-        handleMissionEvent(action);
-      } else if (action && action.type === 'door') {
-        const door = action.door;
-        if (door.type === 'stairs') {
-          useStairs(player, door);
-          hud.toast(door.label, '', 1500);
-        } else {
-          const opened = toggleDoor(door);
-          audio.door();
-          hud.toast(`${opened ? 'Opened' : 'Closed'} ${door.label}`, '', 1500);
-        }
-      } else if (action && action.text) {
-        hud.toast(action.text, action.type === 'partner' ? 'good' : '', 2400);
-      }
+      interactWithWorld();
       return;
     }
     if (code === 'KeyT' && !e.repeat) {
@@ -467,21 +556,21 @@ function bindInput() {
   });
 
   window.addEventListener('blur', () => {
-    for (const k of Object.keys(keys)) delete keys[k];
+    clearPressedKeys();
   });
 
   canvas.addEventListener('click', () => {
     if (!state.started || hud.chatOpen || state.paused) return;
     audio.resume();
-    if (document.pointerLockElement !== canvas) lockPointer();
+    if (!isTouchDevice && document.pointerLockElement !== canvas) lockPointer();
   });
 
   document.addEventListener('pointerlockchange', () => {
     state.pointerLocked = document.pointerLockElement === canvas;
     if (!state.pointerLocked) {
-      for (const k of Object.keys(keys)) delete keys[k];
+      clearPressedKeys();
     }
-    hud.setClickHint(state.started && !state.pointerLocked && !hud.chatOpen && !state.paused);
+    hud.setClickHint(state.started && !isTouchDevice && !state.pointerLocked && !hud.chatOpen && !state.paused);
   });
 
   document.addEventListener('mousemove', (e) => {
@@ -491,11 +580,85 @@ function bindInput() {
     player.pitch = Math.max(-0.32, Math.min(0.95, player.pitch));
   });
 
+  movePad.addEventListener('pointerdown', (e) => {
+    if (!isTouchDevice || !state.started || state.paused || state.orientationBlocked || hud.chatOpen) return;
+    e.preventDefault();
+    touchMovePointerId = e.pointerId;
+    const rect = movePad.getBoundingClientRect();
+    touchMoveOrigin = { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 };
+    movePad.setPointerCapture(e.pointerId);
+    updateTouchMovement(e);
+  });
+  movePad.addEventListener('pointermove', (e) => {
+    if (e.pointerId === touchMovePointerId) updateTouchMovement(e);
+  });
+  movePad.addEventListener('pointerup', clearTouchMovement);
+  movePad.addEventListener('pointercancel', clearTouchMovement);
+  movePad.addEventListener('lostpointercapture', clearTouchMovement);
+
+  const touchActions = document.getElementById('touch-actions');
+  touchActions.addEventListener('pointerdown', (e) => {
+    const button = e.target.closest('[data-touch-action]');
+    if (!button || !isTouchDevice || !state.started || state.paused || state.orientationBlocked || hud.chatOpen) return;
+    if (button.dataset.touchAction === 'sprint') {
+      e.preventDefault();
+      keys.ShiftLeft = true;
+      button.classList.add('pressed');
+      button.setPointerCapture(e.pointerId);
+    }
+  });
+  const releaseTouchSprint = (e) => {
+    const button = e.target.closest('[data-touch-action="sprint"]');
+    if (button) {
+      keys.ShiftLeft = false;
+      button.classList.remove('pressed');
+    }
+  };
+  touchActions.addEventListener('pointerup', releaseTouchSprint);
+  touchActions.addEventListener('pointercancel', releaseTouchSprint);
+  touchActions.addEventListener('lostpointercapture', releaseTouchSprint);
+  touchActions.addEventListener('click', (e) => {
+    const button = e.target.closest('[data-touch-action]');
+    if (!button || button.dataset.touchAction === 'sprint' || state.paused || state.orientationBlocked) return;
+    e.preventDefault();
+    if (button.dataset.touchAction === 'crouch') toggleCrouch();
+    else if (button.dataset.touchAction === 'interact') interactWithWorld();
+    else if (button.dataset.touchAction === 'chat') openChat();
+    else if (button.dataset.touchAction === 'pause') openPauseMenu();
+  });
+
+  canvas.addEventListener('pointerdown', (e) => {
+    if (!isTouchDevice || e.clientX < window.innerWidth * 0.42 ||
+      !state.started || state.paused || state.orientationBlocked || hud.chatOpen) return;
+    e.preventDefault();
+    touchLookPointerId = e.pointerId;
+    touchLookPosition = { x: e.clientX, y: e.clientY };
+    canvas.setPointerCapture(e.pointerId);
+  });
+  canvas.addEventListener('pointermove', (e) => {
+    if (e.pointerId !== touchLookPointerId || !player || state.paused || state.orientationBlocked || hud.chatOpen) return;
+    const dx = e.clientX - touchLookPosition.x;
+    const dy = e.clientY - touchLookPosition.y;
+    touchLookPosition = { x: e.clientX, y: e.clientY };
+    player.yaw -= dx * 0.0045;
+    player.pitch = Math.max(-0.32, Math.min(0.95, player.pitch + dy * 0.0038));
+  });
+  const clearTouchLook = (e) => {
+    if (e.pointerId === touchLookPointerId) touchLookPointerId = null;
+  };
+  canvas.addEventListener('pointerup', clearTouchLook);
+  canvas.addEventListener('pointercancel', clearTouchLook);
+  canvas.addEventListener('lostpointercapture', clearTouchLook);
+
   window.addEventListener('resize', () => {
+    syncOrientation();
     camera.aspect = window.innerWidth / window.innerHeight;
     camera.updateProjectionMatrix();
     renderer.setSize(window.innerWidth, window.innerHeight);
   });
+  window.addEventListener('orientationchange', syncOrientation);
+  if (portraitQuery.addEventListener) portraitQuery.addEventListener('change', syncOrientation);
+  else portraitQuery.addListener(syncOrientation);
 
   // prevent context menu on canvas
   canvas.addEventListener('contextmenu', (e) => e.preventDefault());
@@ -536,6 +699,12 @@ function updateNearDoor() {
 // Game update
 // =====================================================================
 function updateGame(dt) {
+  if (state.orientationBlocked) {
+    hud.setDetection(0);
+    hud.setPrompt('');
+    return;
+  }
+
   state.elapsed += dt;
 
   if (state.paused === 'transition') {
@@ -557,6 +726,7 @@ function updateGame(dt) {
     player.sprintMultiplier = missions.current === 1 ? 1.75 : 1;
     player.sprintDrainMultiplier = missions.current === 1 ? 0.4 : 1;
     player.update(dt, keys, hud.chatOpen, audio);
+    syncTouchCrouchButton();
     updateDoors(dt, world);
     guardResult = guards.update(dt, state.elapsed, player, audio);
     if (state.bustedCooldown > 0) state.bustedCooldown -= dt;
@@ -671,6 +841,7 @@ async function boot() {
     onResume,
     onFreeRoam,
   });
+  hud.setInstructionsExpanded(!isTouchDevice);
 
   try {
     await loadMaterials(renderer);

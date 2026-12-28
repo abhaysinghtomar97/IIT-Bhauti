@@ -6,6 +6,7 @@ export class Hud {
   constructor(callbacks = {}) {
     this.cb = callbacks;
     this.chatOpen = false;
+    this.isTouchDevice = navigator.maxTouchPoints > 0 || window.matchMedia('(pointer: coarse)').matches;
 
 
     this.el = {
@@ -184,15 +185,15 @@ export class Hud {
   updateObjective(objective, sub = '') {
     if (typeof objective === 'object' && objective) {
       this.el.missionTitle.textContent = objective.title || '';
-      this.el.objectiveText.textContent = objective.text || '';
-      this.el.objectiveSub.textContent = objective.sub || '';
+      this.el.objectiveText.textContent = this.formatInputHint(objective.text || '');
+      this.el.objectiveSub.textContent = this.formatInputHint(objective.sub || '');
       this.el.objectiveDistance.textContent = objective.distance || '';
       this.el.objectiveDistance.classList.toggle('hidden', !objective.distance);
       return;
     }
     this.el.missionTitle.textContent = 'CAMPUS OBJECTIVE';
-    this.el.objectiveText.textContent = objective || '';
-    this.el.objectiveSub.textContent = sub;
+    this.el.objectiveText.textContent = this.formatInputHint(objective || '');
+    this.el.objectiveSub.textContent = this.formatInputHint(sub);
     this.el.objectiveDistance.textContent = '';
     this.el.objectiveDistance.classList.add('hidden');
   }
@@ -206,7 +207,7 @@ export class Hud {
   showHint(text, ms = 4600) {
     if (this.hintTimer) clearTimeout(this.hintTimer);
     if (this.hintHideTimer) clearTimeout(this.hintHideTimer);
-    this.el.hintToast.textContent = text;
+    this.el.hintToast.textContent = this.formatInputHint(text);
     this.el.hintToast.classList.remove('hidden', 'hint-out');
     this.hintTimer = setTimeout(() => {
       this.el.hintToast.classList.add('hint-out');
@@ -257,7 +258,7 @@ export class Hud {
       this.el.prompt.classList.add('hidden');
     } else {
       const key = document.createElement('b');
-      key.textContent = 'E';
+      key.textContent = this.isTouchDevice ? 'USE' : 'E';
       const label = document.createElement('span');
       label.textContent = text;
       this.el.prompt.replaceChildren(key, label);
@@ -271,9 +272,13 @@ export class Hud {
 
   toggleInstructions() {
     const expanded = this.el.instructionsToggle.getAttribute('aria-expanded') === 'true';
-    this.el.instructionsToggle.setAttribute('aria-expanded', String(!expanded));
-    this.el.instructionsContent.classList.toggle('hidden', expanded);
-    this.el.instructionsToggle.textContent = expanded ? 'Show Instructions' : 'Hide Instructions';
+    this.setInstructionsExpanded(!expanded);
+  }
+
+  setInstructionsExpanded(expanded) {
+    this.el.instructionsToggle.setAttribute('aria-expanded', String(expanded));
+    this.el.instructionsContent.classList.toggle('hidden', !expanded);
+    this.el.instructionsToggle.textContent = expanded ? 'Hide Instructions' : 'Show Instructions';
   }
 
   toast(text, cls = '', ms = 4200) {
@@ -322,8 +327,17 @@ export class Hud {
 
   // ---------------- overlays ----------------
   showBusted(tip = 'Tip: Press C to crouch behind bushes or duck into an open room.') {
-    this.el.bustedTip.textContent = tip;
+    this.el.bustedTip.textContent = this.formatInputHint(tip);
     this.el.busted.classList.remove('hidden');
+  }
+
+  formatInputHint(text) {
+    if (!this.isTouchDevice) return text;
+    return String(text)
+      .replace(/\[E\]/gi, '[USE]')
+      .replace(/Press C/gi, 'Tap CROUCH')
+      .replace(/\bWASD\b/gi, 'the left joystick')
+      .replace(/\bShift\b/gi, 'RUN');
   }
 
   hideBusted() {

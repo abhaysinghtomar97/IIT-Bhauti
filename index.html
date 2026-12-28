@@ -2,7 +2,7 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <title>IIT Bhauti — Campus After Dark</title>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -14,7 +14,15 @@
   </head>
   <body>
     <canvas id="game-canvas"></canvas>
-   
+
+    <div id="rotate-overlay" class="hidden" role="dialog" aria-modal="true" aria-labelledby="rotate-title">
+      <div class="rotate-card">
+        <div class="rotate-phone" aria-hidden="true"></div>
+        <h2 id="rotate-title">Rotate Your Phone</h2>
+        <p>This campus is designed for landscape. Turn your phone sideways to continue.</p>
+      </div>
+    </div>
+
     <!-- Night / danger vignette -->
     <div id="vignette"></div>
     <div id="danger-vignette"></div>
@@ -90,7 +98,7 @@
           <span id="online-count"></span>
         </div>
         <div class="pair-panel">
-          <div class="panel-title">PAIR UP · GF / BF</div>
+          <div class="panel-title">PAIR UP:Friend/GF/BF</div>
           <div class="pair-row">
             <input id="pair-id" type="text" placeholder="Partner's Student ID" maxlength="24" />
             <button id="pair-btn" type="button">♥ Pair</button>
@@ -124,7 +132,7 @@
           </button>
           <div id="instructions-content">
             <div class="instructions-title">QUICK CONTROLS</div>
-            <div class="instructions-list">
+            <div class="instructions-list desktop-instructions">
               <span><kbd>WASD</kbd> Move</span>
               <span><kbd>Mouse</kbd> Look</span>
               <span><kbd>Shift</kbd> Sprint</span>
@@ -133,6 +141,15 @@
               <span><kbd>Enter</kbd> Chat</span>
               <span><kbd>Esc</kbd> Pause</span>
               <span><kbd>I</kbd> Toggle guide</span>
+            </div>
+            <div class="instructions-list touch-instructions">
+              <span><kbd>Left pad</kbd> Move</span>
+              <span><kbd>Drag</kbd> Look</span>
+              <span><kbd>RUN</kbd> Sprint</span>
+              <span><kbd>CROUCH</kbd> Hide</span>
+              <span><kbd>USE</kbd> Interact</span>
+              <span><kbd>CHAT</kbd> Message / pair with <code>/pair ID</code></span>
+              <span><kbd>MENU</kbd> Pause</span>
             </div>
           </div>
         </section>
@@ -157,6 +174,18 @@
       </div>
 
       <div id="click-hint" class="hidden">Click anywhere to capture mouse</div>
+      <div id="touch-controls" class="hidden" aria-label="Touch controls">
+        <div id="move-pad" role="application" aria-label="Virtual movement joystick">
+          <div id="move-thumb"></div>
+        </div>
+        <div id="touch-actions">
+          <button type="button" class="touch-button" data-touch-action="sprint">RUN</button>
+          <button type="button" class="touch-button" data-touch-action="crouch" aria-pressed="false">CROUCH</button>
+          <button type="button" class="touch-button touch-primary" data-touch-action="interact">USE</button>
+          <button type="button" class="touch-button" data-touch-action="chat">CHAT</button>
+          <button type="button" class="touch-button" data-touch-action="pause">MENU</button>
+        </div>
+      </div>
     </div>
 
     <!-- ================= BUSTED ================= -->

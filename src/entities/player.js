@@ -392,8 +392,10 @@ export class Player {
     let fi = 0;
     let ri = 0;
     if (!chatMode) {
-      fi = (keys.KeyW || keys.ArrowUp ? 1 : 0) - (keys.KeyS || keys.ArrowDown ? 1 : 0);
-      ri = (keys.KeyD || keys.ArrowRight ? 1 : 0) - (keys.KeyA || keys.ArrowLeft ? 1 : 0);
+      const keyboardForward = (keys.KeyW || keys.ArrowUp ? 1 : 0) - (keys.KeyS || keys.ArrowDown ? 1 : 0);
+      const keyboardRight = (keys.KeyD || keys.ArrowRight ? 1 : 0) - (keys.KeyA || keys.ArrowLeft ? 1 : 0);
+      fi = Math.max(-1, Math.min(1, keyboardForward + (keys.touchForward || 0)));
+      ri = Math.max(-1, Math.min(1, keyboardRight + (keys.touchRight || 0)));
     }
     _fwd.set(-Math.sin(this.yaw), 0, -Math.cos(this.yaw));
     _right.set(Math.cos(this.yaw), 0, -Math.sin(this.yaw));

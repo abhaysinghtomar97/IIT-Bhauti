@@ -47,7 +47,8 @@ Open `http://localhost:5173`, enter your Student ID / wing / hoodie color, and p
 | `E` | Open/close a hostel or room door; use a nearby stair landing |
 | `Enter` | Chat (floating overhead bubbles) |
 | `T` | Jump to 7:00 PM curfew (testing) |
-| `Esc` | Release mouse |
+| `Esc` | Pause / resume |
+| Mobile (landscape) | Rotate the phone to landscape; use the left joystick, drag on the right to look, and tap the on-screen action buttons. Use `/pair StudentID` in chat to pair. |
 
 Click the game view to capture the mouse; click again if focus is lost.
 
@@ -139,6 +140,7 @@ IIT Bhauti/
 - [x] Student IDs receive stable hostel-room assignments; players can open room/hostel doors and use E at stair landings to move between floors.
 - [x] Added the five-stage curfew mission ladder, snack pickup, partner-room search, escape checkpoints, mission retries, timed transitions, sprint stamina, context hints, pause-menu Free Roam, and `/pair StudentID` chat command (`missions.js`, `main.js`, `hud.js`).
 - [x] Added a bottom-left Quick Controls guide with a clickable and keyboard hide/show toggle (`index.html`, `main.js`, `hud.js`, `style.css`).
+- [x] Added landscape-only mobile play with a virtual joystick, touch camera look, sprint/crouch/interact/chat/pause buttons, safe-area HUD spacing, and reduced mobile rendering cost (`index.html`, `main.js`, `player.js`, `hud.js`, `style.css`).
 - [x] Simplified the home screen to title, a blank Student ID field, hostel wing, hoodie color, and Enter Campus; added mission/distance objective HUD, curfew status, stamina bar, and contextual E prompts.
 - [x] Replaced boxy characters with smooth, proportioned student avatars featuring distinct boy/girl silhouettes, varied hair and outfits, facial details, and shared cached geometry/materials. Player, guard, and remote multiplayer rigs use the same compatible articulated system, with walk/sprint/crouch/idle animation (`player.js`, `guards.js`, `net.js`).
 - [x] Guard patrol AI, curfew lockdown, flashlight cones, bush-aware safe-zone/detection meter, and BUSTED respawn flow (`guards.js`, `main.js`).
