@@ -2,7 +2,7 @@
 
 A realistic 3D, GTA-style campus stealth & multiplayer browser game built from your IIT Bhauti / PSIT reference photos, satellite layout, textures, and sky panoramas.
 
-> **Goal:** Start in your assigned hostel room, wait for the 7:00 PM curfew whistle, then slip past the guards and reach your assigned room in the opposite hostel wing — or pair up with a real player online and follow the heart waypoint.
+> **Goal:** Beat the 7:00 PM whistle, then clear five curfew missions: collect a snack, flank G-to-J, find your partner, and escape campus. Free Roam and multiplayer remain available.
 
 ---
 
@@ -34,7 +34,7 @@ npm run dev               # http://localhost:5173
 npm run dev:all
 ```
 
-Open `http://localhost:5173`, enter your Student ID / wing / hoodie color, and press **ENTER CAMPUS**. Your ID deterministically selects a room in your chosen wing; gameplay starts inside that room.
+Open `http://localhost:5173`, enter your Student ID / wing / hoodie color, and press **ENTER CAMPUS**. Mission 1 begins at Rang Manch at 6:55 PM.
 
 ### Controls
 
@@ -65,20 +65,19 @@ Click the game view to capture the mouse; click again if focus is lost.
   - **Curfew barriers:** named Boys' and Girls' barriers sit by G and J respectively. Their arms lower and their collision bounds activate at the 7:00 PM whistle.
   - **Construction flank:** the sand, cover walls, rebar, bags, and site hut are northeast of the girls' hostel row, clear of the academic road loop.
   - **MAIN GATE:** red-brick arch, left-side glass guard cabin, green sliding gates, zebra crossing, and yellow/red `IIT BHAUTI` barricades.
-- **Sky:** `sky/golden.webp` at 6:52 PM → fades to a starry night panorama at 7:00 PM.
+- **Sky:** `sky/golden.webp` during the 6:55 PM warm-up → fades to a starry night panorama at 7:00 PM.
 
 ---
 
 ## Gameplay Loop
 
-1. Login as Student ID (e.g. `Ayush-CSE-24`), pick **Boys'** or **Girls' Hostel** and hoodie color. ID floats above your avatar.
-2. Clock starts **6:52 PM** and advances; `T` jumps to 7:00 PM.
-3. At **7:00 PM**, guards blow the **pea-whistle**, broadcast **"7 baj gaye! Apne-apne hostel jao!"**, windows/streetlights warm up, and guards switch on volumetric flashlight cones.
-4. Your own wing side of the NW lawn is **SAFE**. Crossing Hostel Rd, the SE side, or the opposite wing is **EXPOSED**.
-5. Sneak using **crouch + bushes** (HIDDEN), building cover, and the under-construction flank to reach your ID-assigned room in the opposite wing.
-6. Detection builds when you stand in a guard's cone in line of sight → **BUSTED!** overlay → respawn at your hostel gate.
-7. Reaching the assigned target room after curfew completes the **GF/BF Hostel Meetup** mission. Rooms are generated on every hostel floor and use E-interactable doors; E at a stair landing changes floors.
-8. **Multiplayer:** other players see your avatar/ID live; chat with overhead bubbles; Pair Up by Student ID to get a live heart beacon + distance to your partner.
+1. Login with Student ID, hostel wing, and hoodie color. Mission 1 starts at Rang Manch at **6:55 PM**.
+2. Cross your wing's barrier before the **7:00 PM** whistle; then collect an outlet snack and sneak past Cafe 2004.
+3. Follow the covered G-to-J academic route, search the opposite hostel rooms for your partner, and interact with them.
+4. Escape through the construction flank, cross both outer grounds, and reach the Main Gate to unlock **Free Roam**.
+5. Use **WASD**, mouse look, **Shift** (stamina-limited sprint), **C** (crouch), **E** (interact), and **Enter** (chat). **Esc** opens pause / Free Roam.
+6. Detection triggers **BUSTED!**; **RETRY MISSION** restarts the current stage without returning to login.
+7. Type `/pair StudentID` in chat to pair with an online player and follow the live heart waypoint.
 
 ---
 
@@ -137,7 +136,9 @@ IIT Bhauti/
 - [x] Branded outlets: Cafe 2004, Nescafé, CHE Canteen, Urban Vada Pav, Amul, Samocha, Brio (`outlets.js`).
 - [x] Removed the detached Room 204 annexes and generated enterable interiors in all five Girls' hostels plus Boys' Hostel B: five floors, eight furnished and labeled rooms per floor, animated doors, and stair landings (`hostelRoom.js`).
 - [x] Rebuilt hostel floors with red-brick corridors, dark polished-concrete floors, concrete ceilings/beams and tube lights; added mirrored two-seater rooms with hinged green doors, complete framed upper transom windows and solid wall sections below corridor/room windows, balcony glazing/curtains, wardrobes, study desks, beds, room props, three-blade rotating fans, and AC grilles. Rooms now have two or three varied, wing-matched student roommates at study desks, on beds, or chatting; nearby student rigs animate only within 25 units. Room materials/geometries are shared, and only nearby rooms/lights are shown (`hostelRoom.js`).
-- [x] Student IDs receive a stable room assignment; players start in their own room, can open room/hostel doors, and use E at stair landings to move between floors.
+- [x] Student IDs receive stable hostel-room assignments; players can open room/hostel doors and use E at stair landings to move between floors.
+- [x] Added the five-stage curfew mission ladder, snack pickup, partner-room search, escape checkpoints, mission retries, timed transitions, sprint stamina, context hints, pause-menu Free Roam, and `/pair StudentID` chat command (`missions.js`, `main.js`, `hud.js`).
+- [x] Simplified the home screen to title, Student ID, hostel wing, hoodie color, and Enter Campus; added mission/distance objective HUD, curfew status, stamina bar, and contextual E prompts.
 - [x] Replaced boxy characters with smooth, proportioned student avatars featuring distinct boy/girl silhouettes, varied hair and outfits, facial details, and shared cached geometry/materials. Player, guard, and remote multiplayer rigs use the same compatible articulated system, with walk/sprint/crouch/idle animation (`player.js`, `guards.js`, `net.js`).
 - [x] Guard patrol AI, curfew lockdown, flashlight cones, bush-aware safe-zone/detection meter, and BUSTED respawn flow (`guards.js`, `main.js`).
 - [x] Login/profile persistence, live clock/countdown, objective tracker, radar, stealth badges, prompts, toasts, chat, and mission overlays (`hud.js`, `main.js`).
@@ -145,7 +146,7 @@ IIT Bhauti/
 - [x] Express + Socket.io backend with 20 Hz snapshots, join/leave/chat relay, pair matching, health endpoint, and `dist/` serving (`server.js`).
 - [x] Frontend boot, lighting rig, day/night transition, curfew event, game loop, pointer-lock input, mission logic, and radar feed (`main.js`).
 - [x] Production frontend build verified with `npm run build`; frontend and multiplayer HTTP endpoints verified locally.
-- [x] Curfew mission now targets the player's ID-assigned room in the opposite hostel wing rather than a detached Room 204 annex.
+- [x] Mission 4 selects a seeded partner room in the opposite hostel wing without revealing it on the HUD; the heart marker appears after entering that room.
 - [x] Added deployment manifests: `vercel.json` for the Vite frontend and `render.yaml` for the Socket.io backend.
 - [x] Fixed the golden-hour sky: copied `golden.webp` into `public/sky/`, replaced the visible cylinder edges with a camera-centered panorama sphere, and enabled depth testing so campus geometry renders in front.
 - [x] Rebuilt the academic courtyard from the attached map: IIT Bhauti Tower, Main Building (Admin), Town Hall, Central Ground, Rang Manch, and labeled A–S block arrangement including G/AA and H/R opposite-side labels.
@@ -158,13 +159,13 @@ IIT Bhauti/
 - [x] Rebuilt Rang Manch as a three-gable colonnaded entrance with pergolas, glazed lobby, pointed windows, six steps, ramps, a paved forecourt, speed breaker, and landscaped LED-screen lawn on the driveway's right.
 
 ### In Progress / Remaining ⏳
-- [ ] Extend the covered route to every academic block and model traversable interiors/door openings; the current G–H–Admin–J route is walkable but runs outside the facades.
+- [ ] Extend the covered route to every academic block and model traversable interiors/door openings; Mission 3 currently follows the existing covered G–H–Admin–J route outside the facades.
 - [ ] Optional polish: `people/` + `things/` custom binary packs are not yet decoded (sky + textures + photos are integrated); swap procedural rigs/props for them if a loader is available.
 
 ### Not Yet Integrated (documented)
 - `people/` (Rocketbox-derived custom binary: `people.json`, `mesh.bin`, `anim.bin`) — custom format; game uses a fully articulated procedural human rig instead so it runs with zero extra dependencies.
 - `things/` (`things.bin`, property atlas `sheet_c.webp`) — custom binary prop pack; props are procedurally modeled in-game.
-- `sky/day.webp` is loaded as an alternate sky layer; `golden.webp` drives the 6:52 PM golden hour and fades into the generated night sky at 7:00 PM.
+- `sky/day.webp` is loaded as an alternate sky layer; `golden.webp` drives the 6:55 PM warm-up and fades into the generated night sky at 7:00 PM.
 
 ---
 

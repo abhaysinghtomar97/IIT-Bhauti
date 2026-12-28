@@ -322,6 +322,9 @@ export class Player {
     this.sprinting = false;
     this.hidden = false;
     this.speed = 0;
+    this.stamina = 100;
+    this.sprintMultiplier = 1;
+    this.sprintDrainMultiplier = 1;
     this.distanceToPartner = Infinity;
 
     const girl = profile.wing === 'girls';
@@ -367,6 +370,7 @@ export class Player {
   respawn(x, z, yaw = this.yaw, y = 0) {
     this.pos.set(x, y, z);
     this.vel.set(0, 0, 0);
+    this.stamina = 100;
     this.yaw = yaw;
     this.pitch = 0.12;
     this.crouching = false;
@@ -396,9 +400,15 @@ export class Player {
     _dir.set(0, 0, 0).addScaledVector(_fwd, fi).addScaledVector(_right, ri);
     if (_dir.lengthSq() > 0) _dir.normalize();
 
-    const wantSprint = !!(keys.ShiftLeft || keys.ShiftRight) && !this.crouching && _dir.lengthSq() > 0;
+    const sprintRequested = !!(keys.ShiftLeft || keys.ShiftRight) && !this.crouching && _dir.lengthSq() > 0;
+    const wantSprint = sprintRequested && this.stamina > 0;
+    if (wantSprint) {
+      this.stamina = Math.max(0, this.stamina - dt * 16 * this.sprintDrainMultiplier);
+    } else if (!sprintRequested) {
+      this.stamina = Math.min(100, this.stamina + dt * 18);
+    }
     this.sprinting = wantSprint;
-    const maxSpeed = this.crouching ? 2.15 : wantSprint ? 7.0 : 4.35;
+    const maxSpeed = this.crouching ? 2.15 : wantSprint ? 7.0 * this.sprintMultiplier : 4.35;
 
     const accel = _dir.lengthSq() > 0 ? (wantSprint ? 30 : 24) : 18;
     const k = Math.min(1, accel * dt);

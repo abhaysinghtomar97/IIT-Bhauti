@@ -1,18 +1,19 @@
 import * as THREE from 'three';
 import { loadMaterials, M } from './world/materials.js';
 import { setSignAnisotropy } from './signage.js';
-import { LAYOUT, oppositeWing } from './world/layout.js';
+import { LAYOUT } from './world/layout.js';
 import { createSky, buildCampus } from './world/campus.js';
 import { buildBuildings } from './world/buildings.js';
 import { buildOutlets } from './world/outlets.js';
-import { buildHostelRooms, updateDoors, toggleDoor, roomForStudent, roomContains, useStairs } from './world/hostelRoom.js';
+import { buildHostelRooms, updateDoors, toggleDoor, roomForStudent, useStairs } from './world/hostelRoom.js';
 import { Player } from './entities/player.js';
 import { Guards } from './entities/guards.js';
 import { Net } from './net.js';
 import { Hud } from './hud.js';
 import { CampusAudio } from './audio.js';
+import { MissionSystem } from './missions.js';
 
-const START_MINUTES = 18 * 60 + 52; // 6:52 PM golden hour
+const START_MINUTES = 18 * 60 + 55;
 const CURFEW_MINUTES = 19 * 60; // 7:00 PM
 const SECONDS_PER_GAME_MINUTE = 3.2;
 
@@ -60,13 +61,12 @@ const keys = {};
 
 const state = {
   started: false,
-  paused: null, // null | 'busted' | 'complete'
+  paused: null, // null | 'busted' | 'transition' | 'menu'
   pointerLocked: false,
   curfew: false,
   gameMinutes: START_MINUTES,
   nightFactor: 0,
   elapsed: 0,
-  missionDone: false,
   bustedCooldown: 0,
   nearDoor: null,
   targetRoom: null,
@@ -76,6 +76,7 @@ let player = null;
 let guards = null;
 let net = null;
 let hud = null;
+let missions = null;
 let sun = null;
 let hemi = null;
 let ambient = null;
@@ -89,10 +90,9 @@ function onStart(profile) {
   audio.click();
 
   const ownRoom = roomForStudent(world, profile.studentId, profile.wing);
-  const targetWing = oppositeWing(profile.wing);
-  const targetRoom = roomForStudent(world, profile.studentId, targetWing);
+  missions = new MissionSystem(world, profile);
+  profile.spawn = missions.getSpawn(1);
   if (ownRoom) {
-    profile.spawn = ownRoom.spawn;
     profile.assignedRoom = ownRoom.targetLabel;
   }
   player = new Player(world, profile);
@@ -100,21 +100,25 @@ function onStart(profile) {
   state.started = true;
   state.paused = null;
   state.curfew = false;
-  state.missionDone = false;
   state.gameMinutes = START_MINUTES;
   state.nightFactor = 0;
   state.bustedCooldown = 0.5;
-  state.targetRoom = targetRoom;
+  state.targetRoom = null;
   guards.resetCurfew();
+  guards.setAlertLevel(0);
 
   hud.showGame(profile);
-  hud.updateClock({ timeStr: formatTime(state.gameMinutes), curfew: false, secToCurfew: (CURFEW_MINUTES - state.gameMinutes) * SECONDS_PER_GAME_MINUTE });
+  hud.updateClock({
+    timeStr: formatTime(state.gameMinutes),
+    curfew: false,
+    secToCurfew: (CURFEW_MINUTES - state.gameMinutes) * SECONDS_PER_GAME_MINUTE,
+  });
   hud.setStealth({ safe: true, hidden: false });
   hud.setDetection(0);
+  hud.setStamina(player.stamina);
   hud.setPairStatus('Not paired — enter a Student ID and press Pair');
-  hud.addChatLine({ system: true, text: `Welcome ${profile.studentId}. Your room is ${ownRoom ? ownRoom.targetLabel : 'not assigned'}.` });
-  hud.addChatLine({ system: true, text: `Objective: after the 7:00 PM whistle, reach ${state.targetRoom.targetLabel}. Press T to skip to 7:00 PM.` });
-  hud.toast(`Sneak to ${state.targetRoom.targetLabel} after 7:00 PM`, '', 5000);
+  hud.updateObjective(missions.objective(player, state.gameMinutes, state.curfew));
+  hud.showHint('Use WASD to move, Mouse to look, and Shift to sprint.');
 
   net = new Net(world, {
     onStatus: (ok, warn) => {
@@ -158,6 +162,11 @@ function onPair(targetId) {
 }
 
 function onChatSubmit(text) {
+  const pairCommand = text.match(/^\/pair\s+(.+)$/i);
+  if (pairCommand) {
+    onPair(pairCommand[1].trim());
+    return;
+  }
   if (net) net.sendChat(text);
 }
 
@@ -170,16 +179,45 @@ function onBustedBack() {
   hud.hideBusted();
   state.paused = null;
   guards.resetAlert();
-  const spawn = LAYOUT.spawn[player.wing];
-  player.respawn(spawn.x, spawn.z, spawn.yaw);
-  hud.toast('Back at your hostel gate. Try the bushes or the under-construction flank!', '', 4600);
+  const retry = missions.retry();
+  state.gameMinutes = retry.gameMinutes;
+  state.curfew = false;
+  guards.resetCurfew();
+  guards.setAlertLevel(retry.alertLevel);
+  if (retry.curfew) {
+    state.curfew = true;
+    guards.onCurfew();
+  }
+  player.respawn(retry.spawn.x, retry.spawn.z, retry.spawn.yaw, retry.spawn.y);
+  state.targetRoom = null;
+  hud.updateObjective(missions.objective(player, state.gameMinutes, state.curfew));
+  hud.setPrompt(null);
+  hud.showHint(`Retrying Mission ${missions.current}. ${missions.objective(player, state.gameMinutes, state.curfew).text}`);
   lockPointer();
 }
 
 function onCompleteContinue() {
   hud.hideComplete();
+  onFreeRoam();
+}
+
+function onResume() {
+  hud.hidePause();
   state.paused = null;
-  hud.setClickHint(!state.pointerLocked);
+  lockPointer();
+}
+
+function onFreeRoam() {
+  missions.setFreeRoam(true);
+  state.curfew = false;
+  state.targetRoom = null;
+  guards.resetCurfew();
+  guards.setAlertLevel(0);
+  state.paused = null;
+  hud.hidePause();
+  hud.hideComplete();
+  hud.updateObjective(missions.objective(player, state.gameMinutes, state.curfew));
+  hud.toast('Free Roam enabled — explore, chat, or pair with /pair StudentID.', 'good', 4200);
   lockPointer();
 }
 
@@ -211,11 +249,12 @@ function triggerCurfew() {
   guards.onCurfew();
   audio.whistle();
   hud.toast('7 baj gaye! Apne-apne hostel jao!', 'curfew', 7000);
+  hud.showHint('7:00 PM Whistle! Apne-apne hostel jao — Press C to crouch and stay out of guard flashlights.');
   hud.addChatLine({ system: true, text: "7:00 PM WHISTLE — guards lowered the Boys' and Girls' Hostel Rd barriers!" });
-  hud.addChatLine({ system: true, text: 'Stay crouched in bushes, use cover, and avoid the flashlight cones. Reach your assigned room in the opposite wing.' });
+  hud.addChatLine({ system: true, text: 'Stay crouched, use cover, and avoid the flashlight cones. Your current mission objective is on the HUD.' });
 }
 
-function triggerBusted(seenBy) {
+function triggerBusted(seenBy, reason = 'Caught after 7 PM · Sent to Warden’s Office') {
   if (state.paused) return;
   state.paused = 'busted';
   state.bustedCooldown = 1.0;
@@ -223,29 +262,52 @@ function triggerBusted(seenBy) {
   audio.busted();
   for (const k of Object.keys(keys)) delete keys[k];
   hud.setPrompt(null);
-  hud.showBusted();
-  hud.updateObjective('Busted by the curfew patrol!', 'You were caught in a guard flashlight cone after 7:00 PM.');
+  hud.showBusted(
+    player.crouching
+      ? 'Tip: Crouch behind bushes or break the guard’s line of sight before sprinting.'
+      : 'Tip: Press C to crouch behind bushes or duck into an open room.'
+  );
+  const message = document.getElementById('busted-message');
+  if (message) message.textContent = reason;
   if (document.pointerLockElement === canvas) document.exitPointerLock();
   if (seenBy && seenBy.guard) {
     hud.addChatLine({ system: true, text: `Caught by ${seenBy.guard.name} guard after curfew.` });
   }
 }
 
-function triggerMissionComplete() {
-  if (state.missionDone) return;
-  state.missionDone = true;
-  state.paused = 'complete';
-  audio.success();
-  for (const k of Object.keys(keys)) delete keys[k];
-  hud.setPrompt(null);
-  hud.setDetection(0);
-  const pairedNote =
-    net && net.partnerStudentId ? ` You also met up with ${net.partnerStudentId}.` : '';
-  hud.showComplete(
-    `You slipped past the 7:00 PM curfew guards and reached ${state.targetRoom.targetLabel}.${pairedNote} The GF/BF meetup is complete!`
-  );
-  hud.addChatLine({ system: true, text: `Mission complete — reached ${state.targetRoom.targetLabel}!` });
-  if (document.pointerLockElement === canvas) document.exitPointerLock();
+function handleMissionEvent(event) {
+  if (!event) return;
+  if (event.completed) {
+    state.paused = 'transition';
+    for (const k of Object.keys(keys)) delete keys[k];
+    hud.setPrompt(null);
+    hud.setDetection(0);
+    hud.toast('Mission Complete!', 'good', 2500);
+    audio.success();
+    return;
+  }
+  if (event.failed) {
+    triggerBusted(null, event.reason);
+    return;
+  }
+  if (event.hint) hud.showHint(event.hint);
+  if (event.transitionFinished) {
+    state.paused = null;
+    if (event.spawn) {
+      player.respawn(event.spawn.x, event.spawn.z, event.spawn.yaw, event.spawn.y);
+    }
+    state.targetRoom = null;
+    const alertLevel = missions.current === 5 ? 2 : missions.current === 3 ? 1 : 0;
+    guards.setAlertLevel(alertLevel);
+    if (missions.current === 6) {
+      onFreeRoam();
+      return;
+    }
+    const objective = missions.objective(player, state.gameMinutes, state.curfew);
+    hud.updateObjective(objective);
+    hud.toast(`MISSION ${missions.current} · ${missions.missionTitle}`, '', 3200);
+    hud.showHint(objective.text);
+  }
 }
 
 // =====================================================================
@@ -327,6 +389,19 @@ function bindInput() {
     const isFormField = e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA' || e.target.tagName === 'SELECT');
     if (isFormField) return; // chat / pair inputs handle their own keys
 
+    if (code === 'Escape') {
+      e.preventDefault();
+      if (state.paused === 'menu') {
+        onResume();
+      } else if (!state.paused) {
+        state.paused = 'menu';
+        for (const k of Object.keys(keys)) delete keys[k];
+        hud.showPause();
+        if (document.pointerLockElement === canvas) document.exitPointerLock();
+      }
+      return;
+    }
+
     if (code === 'Enter') {
       e.preventDefault();
       if (!state.paused && !hud.chatOpen) {
@@ -345,15 +420,21 @@ function bindInput() {
       return;
     }
     if (code === 'KeyE' && !e.repeat) {
-      if (state.nearDoor) {
-        if (state.nearDoor.type === 'stairs') {
-          useStairs(player, state.nearDoor);
-          hud.toast(state.nearDoor.label, '', 1500);
+      const action = missions && missions.interact(player, state.nearDoor, state.curfew);
+      if (action && action.completed) {
+        handleMissionEvent(action);
+      } else if (action && action.type === 'door') {
+        const door = action.door;
+        if (door.type === 'stairs') {
+          useStairs(player, door);
+          hud.toast(door.label, '', 1500);
         } else {
-          const opened = toggleDoor(state.nearDoor);
+          const opened = toggleDoor(door);
           audio.door();
-          hud.toast(`${opened ? 'Opened' : 'Closed'} ${state.nearDoor.label}`, '', 1500);
+          hud.toast(`${opened ? 'Opened' : 'Closed'} ${door.label}`, '', 1500);
         }
+      } else if (action && action.text) {
+        hud.toast(action.text, action.type === 'partner' ? 'good' : '', 2400);
       }
       return;
     }
@@ -413,9 +494,14 @@ function bindInput() {
 }
 
 function updateNearDoor() {
+  if (state.paused || hud.chatOpen) {
+    state.nearDoor = null;
+    hud.setPrompt('');
+    return;
+  }
   let near = null;
   let best = 3.1;
-  if (player && !state.paused) {
+  if (player) {
     for (const d of world.doors.concat(world.stairs)) {
       if (Math.abs(player.pos.y - d.floorY) > 0.9) continue;
       const dx = player.pos.x - d.x;
@@ -428,43 +514,14 @@ function updateNearDoor() {
     }
   }
   state.nearDoor = near;
-  if (near && !hud.chatOpen) {
-    hud.setPrompt(near.type === 'stairs' ? `E · ${near.label}` : `E · ${near.open ? 'Close' : 'Open'} ${near.label}`);
-  } else {
-    hud.setPrompt(null);
-  }
-}
-
-// =====================================================================
-// Objective text
-// =====================================================================
-function updateObjectiveHud(isInsideTarget) {
-  if (state.paused === 'busted') return;
-  if (state.missionDone) {
-    hud.updateObjective('Meetup complete ♥', 'Keep exploring the campus — guards still patrol after 7:00 PM.');
-    return;
-  }
-  const room = state.targetRoom;
-  const pairLine =
-    net && net.partnerStudentId
-      ? `Partner: ${net.partnerStudentId} (${Number.isFinite(net.partnerDistance) ? Math.round(net.partnerDistance) + 'm' : '—'}) — follow the heart beam.`
+  const prompt = missions
+    ? missions.interactionPrompt(player, near, state.curfew)
+    : near
+      ? near.type === 'stairs'
+        ? near.label
+        : `${near.open ? 'Close' : 'Open'} ${near.label}`
       : '';
-  if (!state.curfew) {
-    if (isInsideTarget) {
-      hud.updateObjective(`You reached ${room.targetLabel} early`, `Wait for the 7:00 PM curfew whistle while hidden inside. Press T to skip to 7:00 PM. ${pairLine}`);
-    } else {
-      hud.updateObjective('Wait for the 7:00 PM curfew whistle…', `At 7:00 PM sneak to ${room.targetLabel} in the ${oppositeWing(player.wing) === 'girls' ? "Girls'" : "Boys'"} wing. Cross Hostel Rd via cover or the Under Construction flank. ${pairLine}`);
-    }
-    return;
-  }
-  if (isInsideTarget) {
-    hud.updateObjective(`Inside ${room.targetLabel}!`, 'Stay a moment…');
-    return;
-  }
-  hud.updateObjective(
-    `Sneak to ${room.targetLabel}`,
-    `Avoid guard flashlights. Crouch in bushes to hide. Your wing's NW lawn is safe; the road, SE side and opposite wing are exposed. ${pairLine}`
-  );
+  hud.setPrompt(prompt);
 }
 
 // =====================================================================
@@ -473,31 +530,30 @@ function updateObjectiveHud(isInsideTarget) {
 function updateGame(dt) {
   state.elapsed += dt;
 
+  if (state.paused === 'transition') {
+    handleMissionEvent(missions.update(dt, player, state.gameMinutes, state.curfew));
+  }
+
   // clock advances while playing (not while overlays pause the action)
   if (!state.paused) {
     state.gameMinutes += dt / SECONDS_PER_GAME_MINUTE;
-    if (!state.curfew && state.gameMinutes >= CURFEW_MINUTES) {
+    if (!missions.freeRoam && !state.curfew && state.gameMinutes >= CURFEW_MINUTES) {
       state.gameMinutes = CURFEW_MINUTES;
       triggerCurfew();
     }
   }
-  // dusk fades into night over ~7 real seconds after the 7:00 PM whistle
-  // state.nightFactor = Math.max(0, Math.min(1, (state.gameMinutes - CURFEW_MINUTES) / 2.2));
 
   let guardResult = { alert: 0, spotted: false, safe: true, hidden: false, seenBy: null };
 
   if (!state.paused) {
+    player.sprintMultiplier = missions.current === 1 ? 1.75 : 1;
+    player.sprintDrainMultiplier = missions.current === 1 ? 0.4 : 1;
     player.update(dt, keys, hud.chatOpen, audio);
     updateDoors(dt, world);
     guardResult = guards.update(dt, state.elapsed, player, audio);
     if (state.bustedCooldown > 0) state.bustedCooldown -= dt;
 
-    const inTarget = roomContains(state.targetRoom, player.pos);
-
-    // Mission completion: curfew active + inside the assigned opposite-wing room.
-    if (state.curfew && state.missionDone === false && inTarget) {
-      triggerMissionComplete();
-    }
+    handleMissionEvent(missions.update(dt, player, state.gameMinutes, state.curfew));
 
     // busted
     if (!state.paused && guardResult.spotted && state.bustedCooldown <= 0) {
@@ -510,7 +566,8 @@ function updateGame(dt) {
     if (!state.paused) {
       hud.setStealth({ safe: guardResult.safe, hidden: guardResult.hidden });
       hud.setDetection(state.curfew ? guardResult.alert : 0);
-      updateObjectiveHud(inTarget);
+      hud.setStamina(player.stamina);
+      hud.updateObjective(missions.objective(player, state.gameMinutes, state.curfew));
     }
   } else {
     hud.setDetection(0);
@@ -527,6 +584,7 @@ function updateGame(dt) {
     timeStr: formatTime(state.gameMinutes),
     curfew: state.curfew,
     secToCurfew: (CURFEW_MINUTES - state.gameMinutes) * SECONDS_PER_GAME_MINUTE,
+    freeRoam: missions.freeRoam,
   });
 
   // radar
@@ -602,6 +660,8 @@ async function boot() {
     onChatClose,
     onBustedBack,
     onCompleteContinue,
+    onResume,
+    onFreeRoam,
   });
 
   try {

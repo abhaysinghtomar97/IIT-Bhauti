@@ -23,9 +23,7 @@
     <div id="login">
       <div class="login-backdrop"></div>
       <div class="login-card">
-        <div class="login-badge">PSIT · KANPUR</div>
         <h1>IIT <span>BHAUTI</span></h1>
-        <p class="tagline">Campus After Dark · 7:00 PM Curfew · GF/BF Hostel Run</p>
 
         <form id="login-form" autocomplete="off">
           <label for="student-id">Student ID</label>
@@ -48,7 +46,7 @@
               </select>
             </div>
             <div class="field">
-              <label for="outfit">Hoodie / Outfit Color</label>
+              <label for="outfit">Hoodie Color</label>
               <div class="color-wrap">
                 <input id="outfit" name="outfit" type="color" value="#1f6feb" />
                 <span id="outfit-label">#1f6feb</span>
@@ -59,40 +57,36 @@
           <button type="submit" id="play-btn">ENTER CAMPUS</button>
         </form>
 
-        <div class="login-controls">
-          <span><b>WASD</b> Move</span>
-          <span><b>Mouse</b> Look</span>
-          <span><b>Shift</b> Sprint</span>
-          <span><b>C</b> Crouch / Hide</span>
-          <span><b>E</b> Open Door</span>
-          <span><b>Enter</b> Chat</span>
-          <span><b>T</b> Skip to 7:00 PM</span>
-        </div>
-        <div class="login-status" id="login-status">Loading campus textures…</div>
-        <div class="login-credit">
-          Built with Three.js · Real campus layout from satellite reference · Multiplayer via Socket.io
-        </div>
       </div>
     </div>
 
     <!-- ================= HUD ================= -->
     <div id="hud" class="hidden">
       <div class="hud-topleft">
-        <div class="clock-panel">
-          <div id="clock-time">6:52 PM</div>
-          <div class="clock-sub">
-            <span id="clock-phase" class="phase-dusk">GOLDEN HOUR</span>
-            <span id="clock-countdown">Curfew in 0:24</span>
-          </div>
-        </div>
         <div class="objective-panel">
-          <div class="panel-title">MISSION · GF/BF HOSTEL MEETUP</div>
+          <div id="mission-title" class="panel-title">MISSION 1 · BEAT THE 7 PM WHISTLE</div>
           <div id="objective-text">Wait for the 7:00 PM curfew whistle…</div>
-          <div id="objective-sub"></div>
+          <div class="objective-footer">
+            <div id="objective-sub"></div>
+            <span id="objective-distance" class="hidden"></span>
+          </div>
         </div>
       </div>
 
       <div class="hud-topright">
+        <div class="clock-panel status-panel">
+          <div class="status-clock-row">
+            <div id="clock-time">6:55 PM</div>
+            <span id="clock-phase" class="phase-dusk">PRE-CURFEW</span>
+          </div>
+          <div class="clock-sub">
+            <span id="clock-countdown">5:00 to whistle</span>
+          </div>
+          <div class="stamina-track" aria-label="Sprint stamina">
+            <div id="stamina-fill"></div>
+          </div>
+          <div class="stamina-caption">SPRINT STAMINA</div>
+        </div>
         <div class="status-row">
           <span id="net-status" class="net-offline">● SINGLE PLAYER</span>
           <span id="online-count"></span>
@@ -110,7 +104,7 @@
           <div class="radar-legend">
             <span><i class="dot you"></i>You</span>
             <span><i class="dot guard"></i>Guard</span>
-            <span><i class="dot target"></i>Assigned room</span>
+            <span><i class="dot target"></i>Mission target</span>
             <span><i class="dot partner"></i>Partner</span>
           </div>
         </div>
@@ -121,9 +115,6 @@
           <span id="stealth-badge" class="badge-safe">SAFE</span>
           <span id="hide-badge" class="badge-hidden hidden">HIDDEN IN BUSH</span>
         </div>
-        <div id="controls-hint">
-          WASD move · Shift sprint · C crouch · E door · Enter chat · T curfew · Esc release mouse
-        </div>
       </div>
 
       <div id="detection-meter" class="hidden">
@@ -133,6 +124,7 @@
 
       <div id="crosshair"></div>
       <div id="prompt" class="hidden"></div>
+      <div id="hint-toast" class="hidden" role="status" aria-live="polite"></div>
       <div id="toast-container"></div>
 
       <div id="chat-panel">
@@ -150,10 +142,10 @@
     <div id="busted" class="hidden">
       <div class="busted-card">
         <div class="busted-icon">!</div>
-        <h2>CAUGHT AFTER 7 PM!</h2>
-        <p>Sent to Warden's Office</p>
-        <p class="busted-sub">"7 baj gaye! Apne-apne hostel jao!"</p>
-        <button id="busted-btn" type="button">BACK TO HOSTEL GATE</button>
+        <h2>BUSTED!</h2>
+        <p id="busted-message">Caught after 7 PM · Sent to Warden's Office</p>
+        <p id="busted-tip" class="busted-sub">Tip: Press C to crouch behind bushes or duck into an open room.</p>
+        <button id="busted-btn" type="button">RETRY MISSION</button>
       </div>
     </div>
 
@@ -164,6 +156,14 @@
         <h2>MEETUP COMPLETE!</h2>
         <p id="complete-text">You reached your assigned room in the opposite hostel wing unseen.</p>
         <button id="complete-btn" type="button">KEEP EXPLORING</button>
+      </div>
+    </div>
+
+    <div id="pause-menu" class="hidden">
+      <div class="pause-card">
+        <h2>PAUSED</h2>
+        <button id="resume-btn" type="button">RESUME</button>
+        <button id="free-roam-btn" type="button">FREE ROAM</button>
       </div>
     </div>
 

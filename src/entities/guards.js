@@ -44,6 +44,7 @@ export class Guards {
     this.curfew = false;
     this.alert = 0;
     this.spotted = false;
+    this.alertLevel = 0;
     this.guards = [];
     this._ray = new THREE.Raycaster();
     this._origin = new THREE.Vector3();
@@ -155,6 +156,16 @@ export class Guards {
     }
   }
 
+  setAlertLevel(level = 0) {
+    this.alertLevel = Math.max(0, Math.min(2, level));
+    const scale = 1 + this.alertLevel * 0.1;
+    for (const guard of this.guards) {
+      guard.cone.scale.set(scale, scale, scale);
+      guard.spot.distance = 36 + this.alertLevel * 5;
+      guard.spot.angle = 0.42 + this.alertLevel * 0.08;
+    }
+  }
+
   /** Reset guards to pre-curfew state (used on full restart). */
   resetCurfew() {
     this.curfew = false;
@@ -186,14 +197,15 @@ export class Guards {
       g.idx = Math.max(0, Math.min(g.points.length - 1, g.idx + g.dir));
       return 0;
     }
-    const step = Math.min(dist, g.speed * dt);
+    const patrolSpeed = g.speed * (1 + this.alertLevel * 0.3);
+    const step = Math.min(dist, patrolSpeed * dt);
     g.pos.x += (dx / dist) * step;
     g.pos.z += (dz / dist) * step;
     const targetYaw = Math.atan2(dx, dz);
     let diff = targetYaw - g.yaw;
     diff = Math.atan2(Math.sin(diff), Math.cos(diff));
     g.yaw += diff * Math.min(1, dt * 6);
-    return g.speed;
+    return patrolSpeed;
   }
 
   /**
@@ -255,7 +267,7 @@ export class Guards {
         const dz = player.pos.z - g.pos.z;
         const dist = Math.hypot(dx, dz);
         if (dist < 0.001) continue;
-        const range = 15.5 * crouchFactor * bushFactor * sprintFactor;
+        const range = 15.5 * (1 + this.alertLevel * 0.28) * crouchFactor * bushFactor * sprintFactor;
         if (dist > range) continue;
 
         // field of view

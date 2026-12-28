@@ -21,8 +21,11 @@ export class Hud {
       clockTime: $('clock-time'),
       clockPhase: $('clock-phase'),
       clockCountdown: $('clock-countdown'),
+      staminaFill: $('stamina-fill'),
+      missionTitle: $('mission-title'),
       objectiveText: $('objective-text'),
       objectiveSub: $('objective-sub'),
+      objectiveDistance: $('objective-distance'),
       netStatus: $('net-status'),
       onlineCount: $('online-count'),
       pairId: $('pair-id'),
@@ -35,6 +38,7 @@ export class Hud {
       detectionFill: $('detection-fill'),
       prompt: $('prompt'),
       toasts: $('toast-container'),
+      hintToast: $('hint-toast'),
       crosshair: $('crosshair'),
       chatLog: $('chat-log'),
       chatInputWrap: $('chat-input-wrap'),
@@ -47,6 +51,10 @@ export class Hud {
       complete: $('complete'),
       completeText: $('complete-text'),
       completeBtn: $('complete-btn'),
+      bustedTip: $('busted-tip'),
+      pause: $('pause-menu'),
+      resumeBtn: $('resume-btn'),
+      freeRoamBtn: $('free-roam-btn'),
     };
     this.radarCtx = this.el.radar.getContext('2d');
 
@@ -99,6 +107,12 @@ export class Hud {
     this.el.completeBtn.addEventListener('click', () => {
       if (this.cb.onCompleteContinue) this.cb.onCompleteContinue();
     });
+    this.el.resumeBtn.addEventListener('click', () => {
+      if (this.cb.onResume) this.cb.onResume();
+    });
+    this.el.freeRoamBtn.addEventListener('click', () => {
+      if (this.cb.onFreeRoam) this.cb.onFreeRoam();
+    });
 
     // ---- chat input ----
     this.el.chatInput.addEventListener('keydown', (e) => {
@@ -129,12 +143,12 @@ export class Hud {
   }
 
   setLoadingStatus(text) {
-    this.el.loginStatus.textContent = text;
+    if (this.el.loginStatus) this.el.loginStatus.textContent = text;
   }
 
   enableLogin() {
     this.el.playBtn.disabled = false;
-    this.el.loginStatus.textContent = 'Campus ready. Enter a Student ID to start in your assigned hostel room.';
+    this.setLoadingStatus('');
   }
 
   showGame(profile) {
@@ -144,23 +158,55 @@ export class Hud {
   }
 
   // ---------------- clock / objective ----------------
-  updateClock({ timeStr, curfew, secToCurfew }) {
+  updateClock({ timeStr, curfew, secToCurfew, freeRoam = false }) {
     this.el.clockTime.textContent = timeStr;
-    if (curfew) {
-      this.el.clockPhase.textContent = 'CURFEW · 7:00 PM';
+    if (freeRoam) {
+      this.el.clockPhase.textContent = 'FREE ROAM';
+      this.el.clockPhase.className = 'phase-free';
+      this.el.clockCountdown.textContent = 'No curfew';
+    } else if (curfew) {
+      this.el.clockPhase.textContent = 'CURFEW ACTIVE';
       this.el.clockPhase.className = 'phase-curfew';
-      this.el.clockCountdown.textContent = 'Hostel Rd locked down';
+      this.el.clockCountdown.textContent = 'Guards on patrol';
     } else {
-      this.el.clockPhase.textContent = 'GOLDEN HOUR';
+      this.el.clockPhase.textContent = 'PRE-CURFEW';
       this.el.clockPhase.className = 'phase-dusk';
       const s = Math.max(0, Math.ceil(secToCurfew));
-      this.el.clockCountdown.textContent = `Curfew in ${s}s`;
+      this.el.clockCountdown.textContent = `${s}s to whistle`;
     }
   }
 
-  updateObjective(text, sub = '') {
-    this.el.objectiveText.textContent = text;
+  updateObjective(objective, sub = '') {
+    if (typeof objective === 'object' && objective) {
+      this.el.missionTitle.textContent = objective.title || '';
+      this.el.objectiveText.textContent = objective.text || '';
+      this.el.objectiveSub.textContent = objective.sub || '';
+      this.el.objectiveDistance.textContent = objective.distance || '';
+      this.el.objectiveDistance.classList.toggle('hidden', !objective.distance);
+      return;
+    }
+    this.el.missionTitle.textContent = 'CAMPUS OBJECTIVE';
+    this.el.objectiveText.textContent = objective || '';
     this.el.objectiveSub.textContent = sub;
+    this.el.objectiveDistance.textContent = '';
+    this.el.objectiveDistance.classList.add('hidden');
+  }
+
+  setStamina(value) {
+    const percent = Math.max(0, Math.min(100, value));
+    this.el.staminaFill.style.width = `${percent}%`;
+    this.el.staminaFill.classList.toggle('low', percent < 22);
+  }
+
+  showHint(text, ms = 4600) {
+    if (this.hintTimer) clearTimeout(this.hintTimer);
+    if (this.hintHideTimer) clearTimeout(this.hintHideTimer);
+    this.el.hintToast.textContent = text;
+    this.el.hintToast.classList.remove('hidden', 'hint-out');
+    this.hintTimer = setTimeout(() => {
+      this.el.hintToast.classList.add('hint-out');
+      this.hintHideTimer = setTimeout(() => this.el.hintToast.classList.add('hidden'), 280);
+    }, ms);
   }
 
   // ---------------- network / partner ----------------
@@ -205,7 +251,11 @@ export class Hud {
     if (!text) {
       this.el.prompt.classList.add('hidden');
     } else {
-      this.el.prompt.innerHTML = `<b>E</b> ${text}`;
+      const key = document.createElement('b');
+      key.textContent = 'E';
+      const label = document.createElement('span');
+      label.textContent = text;
+      this.el.prompt.replaceChildren(key, label);
       this.el.prompt.classList.remove('hidden');
     }
   }
@@ -259,7 +309,8 @@ export class Hud {
   }
 
   // ---------------- overlays ----------------
-  showBusted() {
+  showBusted(tip = 'Tip: Press C to crouch behind bushes or duck into an open room.') {
+    this.el.bustedTip.textContent = tip;
     this.el.busted.classList.remove('hidden');
   }
 
@@ -274,6 +325,14 @@ export class Hud {
 
   hideComplete() {
     this.el.complete.classList.add('hidden');
+  }
+
+  showPause() {
+    this.el.pause.classList.remove('hidden');
+  }
+
+  hidePause() {
+    this.el.pause.classList.add('hidden');
   }
 
   // ---------------- radar ----------------
