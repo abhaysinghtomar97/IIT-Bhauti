@@ -12,6 +12,8 @@ import { Net } from './net.js';
 import { Hud } from './hud.js';
 import { CampusAudio } from './audio.js';
 import { MissionSystem } from './missions.js';
+import { Analytics } from "@vercel/analytics/next"
+
 
 const START_MINUTES = 18 * 60 + 55;
 const CURFEW_MINUTES = 19 * 60; // 7:00 PM

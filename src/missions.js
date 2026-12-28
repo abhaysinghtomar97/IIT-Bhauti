@@ -11,7 +11,7 @@ const MISSION_NAMES = {
   1: 'Beat the 7 PM Whistle',
   2: 'Midnight Cravings',
   3: 'The G-to-J Ghost Run',
-  4: 'Find Your Partner',
+  4: 'Find Your Partner in Rooms',
   5: 'Warden Lockdown',
   6: 'Free Roam',
 };
