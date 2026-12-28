@@ -183,7 +183,7 @@ function onStart(profile) {
   hud.setStealth({ safe: true, hidden: false });
   hud.setDetection(0);
   hud.setStamina(player.stamina);
-  hud.setPairStatus('Not paired — enter a Student ID and press Pair');
+  hud.setPairStatus('Not paired — enter a Student ID/Name and press Pair');
   hud.updateObjective(missions.objective(player, state.gameMinutes, state.curfew));
   hud.showHint(isTouchDevice
     ? 'Use the left pad to move, drag the right side to look, and tap the on-screen controls.'
