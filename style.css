@@ -660,6 +660,69 @@ body {
   align-items: center;
 }
 
+#controls-guide {
+  width: min(440px, calc(100vw - 36px));
+  pointer-events: auto;
+}
+
+#instructions-toggle {
+  padding: 6px 9px;
+  border: 1px solid var(--panel-border);
+  border-radius: 7px;
+  background: rgba(10, 13, 20, 0.84);
+  color: var(--cream);
+  font: 700 10px Inter, sans-serif;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+
+#instructions-toggle:hover,
+#instructions-toggle:focus-visible {
+  border-color: var(--gold);
+  outline: none;
+}
+
+#instructions-content {
+  margin-top: 6px;
+  padding: 8px 10px;
+  border: 1px solid var(--panel-border);
+  border-radius: 9px;
+  background: rgba(10, 13, 20, 0.78);
+  backdrop-filter: blur(8px);
+}
+
+.instructions-title {
+  margin-bottom: 6px;
+  color: var(--gold);
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+}
+
+.instructions-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 12px;
+}
+
+.instructions-list span {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: rgba(255, 243, 223, 0.82);
+  font-size: 10px;
+}
+
+.instructions-list kbd {
+  padding: 1px 5px;
+  border: 1px solid rgba(255, 243, 223, 0.2);
+  border-radius: 4px;
+  background: rgba(255, 255, 255, 0.08);
+  color: var(--cream);
+  font: 700 9px Inter, sans-serif;
+}
+
 .badge-safe,
 .badge-hidden,
 .badge-exposed {

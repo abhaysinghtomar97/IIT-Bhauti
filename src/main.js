@@ -417,6 +417,11 @@ function bindInput() {
     }
     if (hud.chatOpen || state.paused) return;
 
+    if (code === 'KeyI') {
+      hud.toggleInstructions();
+      return;
+    }
+
     if (code === 'KeyC' && !e.repeat) {
       const on = player.toggleCrouch();
       hud.toast(on ? 'Crouching — detection range reduced' : 'Standing', '', 1300);

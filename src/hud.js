@@ -34,6 +34,8 @@ export class Hud {
       radar: $('radar'),
       stealthBadge: $('stealth-badge'),
       hideBadge: $('hide-badge'),
+      instructionsToggle: $('instructions-toggle'),
+      instructionsContent: $('instructions-content'),
       detection: $('detection-meter'),
       detectionFill: $('detection-fill'),
       prompt: $('prompt'),
@@ -98,6 +100,9 @@ export class Hud {
         if (this.cb.onPair) this.cb.onPair(this.el.pairId.value.trim());
         this.el.pairId.blur();
       }
+    });
+    this.el.instructionsToggle.addEventListener('click', () => {
+      this.toggleInstructions();
     });
 
     // ---- overlays ----
@@ -262,6 +267,13 @@ export class Hud {
 
   setClickHint(visible) {
     this.el.clickHint.classList.toggle('hidden', !visible);
+  }
+
+  toggleInstructions() {
+    const expanded = this.el.instructionsToggle.getAttribute('aria-expanded') === 'true';
+    this.el.instructionsToggle.setAttribute('aria-expanded', String(!expanded));
+    this.el.instructionsContent.classList.toggle('hidden', expanded);
+    this.el.instructionsToggle.textContent = expanded ? 'Show Instructions' : 'Hide Instructions';
   }
 
   toast(text, cls = '', ms = 4200) {

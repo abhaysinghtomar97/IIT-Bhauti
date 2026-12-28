@@ -75,7 +75,7 @@ Click the game view to capture the mouse; click again if focus is lost.
 2. Cross your wing's barrier before the **7:00 PM** whistle; then collect an outlet snack and sneak past Cafe 2004.
 3. Follow the covered G-to-J academic route, search the opposite hostel rooms for your partner, and interact with them.
 4. Escape through the construction flank, cross both outer grounds, and reach the Main Gate to unlock **Free Roam**.
-5. Use **WASD**, mouse look, **Shift** (stamina-limited sprint), **C** (crouch), **E** (interact), and **Enter** (chat). **Esc** opens pause / Free Roam.
+5. Use the bottom-left **Quick Controls** guide for **WASD**, mouse look, **Shift** (sprint), **C** (crouch), **E** (interact), **Enter** (chat), and **Esc** (pause); click its toggle or press **I** to hide/show it.
 6. Detection triggers **BUSTED!**; **RETRY MISSION** restarts the current stage without returning to login.
 7. Type `/pair StudentID` in chat to pair with an online player and follow the live heart waypoint.
 
@@ -138,6 +138,7 @@ IIT Bhauti/
 - [x] Rebuilt hostel floors with red-brick corridors, dark polished-concrete floors, concrete ceilings/beams and tube lights; added mirrored two-seater rooms with hinged green doors, complete framed upper transom windows and solid wall sections below corridor/room windows, balcony glazing/curtains, wardrobes, study desks, beds, room props, three-blade rotating fans, and AC grilles. Rooms now have two or three varied, wing-matched student roommates at study desks, on beds, or chatting; nearby student rigs animate only within 25 units. Room materials/geometries are shared, and only nearby rooms/lights are shown (`hostelRoom.js`).
 - [x] Student IDs receive stable hostel-room assignments; players can open room/hostel doors and use E at stair landings to move between floors.
 - [x] Added the five-stage curfew mission ladder, snack pickup, partner-room search, escape checkpoints, mission retries, timed transitions, sprint stamina, context hints, pause-menu Free Roam, and `/pair StudentID` chat command (`missions.js`, `main.js`, `hud.js`).
+- [x] Added a bottom-left Quick Controls guide with a clickable and keyboard hide/show toggle (`index.html`, `main.js`, `hud.js`, `style.css`).
 - [x] Simplified the home screen to title, Student ID, hostel wing, hoodie color, and Enter Campus; added mission/distance objective HUD, curfew status, stamina bar, and contextual E prompts.
 - [x] Replaced boxy characters with smooth, proportioned student avatars featuring distinct boy/girl silhouettes, varied hair and outfits, facial details, and shared cached geometry/materials. Player, guard, and remote multiplayer rigs use the same compatible articulated system, with walk/sprint/crouch/idle animation (`player.js`, `guards.js`, `net.js`).
 - [x] Guard patrol AI, curfew lockdown, flashlight cones, bush-aware safe-zone/detection meter, and BUSTED respawn flow (`guards.js`, `main.js`).
